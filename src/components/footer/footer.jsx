@@ -7,7 +7,6 @@ import { motion } from "framer-motion";
 import { BookOpen, Mail, MapPin, Phone } from "lucide-react";
 import { FaStar, FaStarHalfAlt, FaWhatsapp } from "react-icons/fa";
 import EnrollModal from "@/components/enroll-modal";
-import { WHATSAPP_NUMBER } from "@/components/WhatsappButton";
 
 const fadeUp = (delay = 0) => ({
   initial: { opacity: 0, y: 30 },
@@ -82,9 +81,7 @@ const Footer = () => {
     <>
       <Badge
         compact={compact}
-        href={`https://wa.me/${WHATSAPP_NUMBER}`}
-        target="_blank"
-        rel="noopener noreferrer"
+        type="button"
         icon={
           <FaWhatsapp
             className={`${compact ? "h-[1.5rem] w-[1.5rem]" : "h-[1.9rem] w-[1.9rem]"} shrink-0 text-[#25D366]`}
@@ -148,12 +145,6 @@ const Footer = () => {
                 <Phone className={contactIcon} aria-hidden="true" />
                 <div className="text-[0.94rem] font-medium leading-[1.5]">
                   <span className="block text-white">Call us directly:</span>
-                  <a
-                    href="tel:+447508803086"
-                    className="block !text-white/85 transition-colors hover:!text-[#E3C26B]"
-                  >
-                    +44 7508 803086
-                  </a>
                   <a
                     href="tel:+923188068074"
                     className="block !text-white/85 transition-colors hover:!text-[#E3C26B]"

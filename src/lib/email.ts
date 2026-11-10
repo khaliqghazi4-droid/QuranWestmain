@@ -84,7 +84,6 @@ function passwordResetHtml({ name, resetUrl }: { name: string; resetUrl: string 
 
 // Where Contact page messages go (CONTACT_EMAIL overrides it)
 const contactInbox = process.env.CONTACT_EMAIL ?? "info@quranwest.com";
-const WHATSAPP_DISPLAY = "+44 7508 803086";
 
 export type ContactEnquiry = {
   firstName: string;
@@ -199,7 +198,7 @@ function contactAutoReplyHtml(e: ContactEnquiry) {
       <p style="margin:0;">JazakAllahu khayran,<br>The Quran West team</p>
     </div>
     <div style="background:#F3F5F9;padding:16px;text-align:center;font-size:13px;color:#6b7280;">
-      WhatsApp: ${WHATSAPP_DISPLAY} · ${contactInbox}
+      ${contactInbox}
     </div>
   </div>
 </body>

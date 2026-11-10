@@ -1,12 +1,6 @@
-export const WHATSAPP_NUMBER = "447508803086";
-const WHATSAPP_MESSAGE = "Hi! I'd like to know more about your Quran courses.";
-
 export default function WhatsappButton() {
   return (
     <a
-      href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(WHATSAPP_MESSAGE)}`}
-      target="_blank"
-      rel="noopener noreferrer"
       aria-label="Chat with us on WhatsApp"
       className="fixed bottom-6 right-6 z-50 animate-fade-in"
     >

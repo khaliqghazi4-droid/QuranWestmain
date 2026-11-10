@@ -4,7 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn, signOut, getSession } from "next-auth/react";
-import { WHATSAPP_NUMBER } from "@/components/WhatsappButton";
 import { Mail, Lock, Eye, EyeOff, Ban, MessageCircle } from "lucide-react";
 import {
   AUTH_FIELD_ICON,
@@ -169,7 +168,7 @@ function LoginForm() {
 
         <p className="!mb-0 mt-[clamp(0.9rem,2.5vh,1.5rem)] border-t-[1px] border-[#0B1A37]/10 pt-[clamp(0.8rem,2.2vh,1.25rem)] text-center !text-[0.85rem] !leading-[1.6] !text-[#0B1A37]/65 [text-wrap:balance]">
           Need an account?{" "}
-          <a href={`https://wa.me/${WHATSAPP_NUMBER}`} target="_blank" rel="noopener noreferrer" className={AUTH_LINK}>
+          <a className={AUTH_LINK}>
             Message us on WhatsApp
           </a>
         </p>
@@ -196,9 +195,6 @@ function LoginForm() {
             </p>
             <div className="mt-[1.4rem] grid gap-[0.6rem]">
               <a
-                href={`https://wa.me/${WHATSAPP_NUMBER}`}
-                target="_blank"
-                rel="noopener noreferrer"
                 className="inline-flex items-center justify-center gap-[0.5rem] rounded-full bg-[#25D366] px-[1rem] py-[0.75rem] text-[0.9rem] font-semibold !text-white !no-underline"
               >
                 <MessageCircle className="h-[1rem] w-[1rem]" aria-hidden="true" /> Contact the academy

@@ -13,14 +13,11 @@ import {
 import { useRef, useState, useEffect } from "react";
 import Goldenlines from "@/components/goldenlines";
 import EnrollNow from "@/components/footer/enrollNow/enrollNow";
-import { WHATSAPP_NUMBER } from "@/components/WhatsappButton";
 import { CountUp } from "@/components/count-up";
 import {
   FaChevronDown,
   FaMapMarkerAlt,
-  FaPhoneAlt,
   FaEnvelope,
-  FaWhatsapp,
   FaClock,
   FaArrowRight,
   FaArrowLeft,
@@ -372,23 +369,10 @@ const contactDetails = [
       "372-B, Block B, People's Colony No\u00A01, Faisalabad, 38000, Pakistan",
   },
   {
-    Icon: FaPhoneAlt,
-    label: "Phone",
-    value: "+44 7508 803086",
-    href: "tel:+447508803086",
-  },
-  {
     Icon: FaEnvelope,
     label: "Email",
     value: "info@quranwest.com",
     href: "mailto:info@quranwest.com",
-  },
-  {
-    Icon: FaWhatsapp,
-    label: "WhatsApp",
-    value: "+44 7508 803086",
-    href: `https://wa.me/${WHATSAPP_NUMBER}`,
-    external: true,
   },
   { Icon: FaClock, label: "Office hours", value: "[Mon–Sat, 9am–9pm UK time]" },
 ];

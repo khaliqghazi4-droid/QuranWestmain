@@ -12,7 +12,6 @@ import {
   FaEnvelope,
   FaPaperPlane,
   FaPlus,
-  FaPhoneAlt,
   FaPoundSign,
   FaQuestionCircle,
   FaRegClock,
@@ -31,13 +30,9 @@ import {
   leadClass,
 } from "@/components/lux/effects";
 import EnrollModal from "@/components/enroll-modal";
-import { WHATSAPP_NUMBER } from "@/components/WhatsappButton";
 import { siteConfig } from "@/lib/siteConfig";
 
-const WHATSAPP_MESSAGE = "Assalamu alaykum, I'd like to book a free trial.";
-const WHATSAPP_URL = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(WHATSAPP_MESSAGE)}`;
 const EMAIL = "info@quranwest.com";
-const UK_PHONE = { display: "+44 7508 803086", tel: "+447508803086" };
 const PK_PHONE = { display: "+92 3188 068074", tel: "+923188068074" };
 const UK_ADDRESS =
   "Watford Education Centre, Leavesden Road, Watford, WD24 5ER, United Kingdom";
@@ -54,13 +49,10 @@ const CONTACT_METHODS = [
   {
     Icon: FaWhatsapp,
     label: "WhatsApp",
-    value: UK_PHONE.display,
+    value: "Chat with us",
     note: "Best for every family, wherever you live.",
-    href: WHATSAPP_URL,
-    external: true,
     main: true,
   },
-  { Icon: FaPhoneAlt, label: "Quran West UK", value: UK_PHONE.display },
   {
     Icon: FaSchool,
     label: "Quran West Pakistan",
@@ -120,7 +112,6 @@ const orgJsonLd = JSON.stringify({
   url: siteConfig.url,
   logo: `${siteConfig.url}${siteConfig.logoPath}`,
   email: EMAIL,
-  telephone: UK_PHONE.display,
   address: {
     "@type": "PostalAddress",
     addressLocality: "Watford",
@@ -137,7 +128,6 @@ const orgJsonLd = JSON.stringify({
     {
       "@type": "ContactPoint",
       contactType: "customer support",
-      telephone: UK_PHONE.display,
       email: EMAIL,
     },
     {
@@ -597,9 +587,6 @@ function ContactForm() {
               {REPLY_TIME}, usually on WhatsApp. Want a faster answer?
             </p>
             <a
-              href={WHATSAPP_URL}
-              target="_blank"
-              rel="noopener noreferrer"
               className="mt-[14px] inline-flex items-center gap-[8px] text-[15px] font-semibold !text-[#9B7930] !no-underline hover:!text-[#0B1A37]"
             >
               <FaWhatsapp aria-hidden="true" /> Message us on WhatsApp now →
@@ -852,9 +839,6 @@ function ContactForm() {
               >
                 {serverError}{" "}
                 <a
-                  href={WHATSAPP_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
                   className="font-semibold !text-[#a03224] underline underline-offset-2"
                 >
                   Message us on WhatsApp
@@ -929,9 +913,6 @@ const Page = () => {
               className="mt-[28px] flex flex-col items-center justify-center gap-[12px] sm:flex-row"
             >
               <a
-                href={WHATSAPP_URL}
-                target="_blank"
-                rel="noopener noreferrer"
                 className={`${BTN} btn-secondary w-full hover:!shadow-[0_0_0_4px_rgba(238,204,101,0.22),0_0_32px_6px_rgba(238,204,101,0.5)] sm:w-auto`}
               >
                 Message us on WhatsApp

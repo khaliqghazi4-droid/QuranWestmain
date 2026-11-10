@@ -181,7 +181,7 @@ export const faqGroups = [
         items: [
             {
                 q: "How can I contact Quran West?",
-                a: `Message us on WhatsApp at +44 7508 803086, email ${EMAIL}, or call +44 7508 803086. Our UK team replies within [a few hours] during office hours, [Mon–Sat, 9am–9pm UK time].`,
+                a: `Message us on WhatsApp or email ${EMAIL}. Our UK team replies within [a few hours] during office hours, [Mon–Sat, 9am–9pm UK time].`,
             },
             {
                 q: "Can I change my teacher or lesson time?",
