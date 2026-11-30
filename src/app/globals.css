@@ -6,6 +6,11 @@
   font-family: var(--font-lux), system-ui, sans-serif !important;
 }
 
+.admin-brand,
+.admin-brand * {
+  font-family: "Times New Roman", Times, serif !important;
+}
+
 .font-accent,
 .font-accent * {
   font-family: var(--font-accent), Georgia, serif !important;
