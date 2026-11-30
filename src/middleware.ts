@@ -5,7 +5,14 @@ import { getToken } from "next-auth/jwt";
 const ROLE_HOMES = ["student", "teacher", "admin"] as const;
 
 export async function middleware(req: NextRequest) {
-  const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
+  // Read the cookie NextAuth actually set: on https it is the __Secure- one.
+  // Left to itself getToken guesses from NEXTAUTH_URL, so a stale
+  // http://localhost value there loops every sign-in back to /login.
+  const token = await getToken({
+    req,
+    secret: process.env.NEXTAUTH_SECRET,
+    secureCookie: req.nextUrl.protocol === "https:",
+  });
   const { pathname } = req.nextUrl;
 
   const role = (token?.role as string | undefined)?.toLowerCase();
