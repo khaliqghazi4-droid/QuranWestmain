@@ -54,6 +54,7 @@ export async function POST(req: Request) {
     await removeOldPhoto(before?.image ?? null);
 
     revalidatePath("/app/admin/settings");
+    revalidatePath("/app/student/profile");
     return NextResponse.json({ image: blob.url }, { status: 201 });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Upload failed";
@@ -72,6 +73,7 @@ export async function DELETE() {
     await removeOldPhoto(before?.image ?? null);
 
     revalidatePath("/app/admin/settings");
+    revalidatePath("/app/student/profile");
     return NextResponse.json({ image: null });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Remove failed";

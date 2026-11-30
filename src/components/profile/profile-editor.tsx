@@ -203,8 +203,8 @@ export function ProfileEditor({ user: initialUser }: { user: User }) {
     handleSave,
     cancel,
   } = useProfileEditor(initialUser);
-  // Profile photo: admin only for now (teacher/student profiles come later)
-  const canChangePhoto = user.role === "ADMIN";
+  // Profile photo: admins and students (the teacher profile comes later)
+  const canChangePhoto = user.role === "ADMIN" || user.role === "STUDENT";
   const [pwOpen, setPwOpen] = React.useState(false);
 
   return (
@@ -290,15 +290,32 @@ export function ProfileEditor({ user: initialUser }: { user: User }) {
                   year: "numeric",
                 })}
               </p>
-              {canChangePhoto && user.image && (
-                <button
-                  type="button"
-                  onClick={() => changePhoto(null)}
-                  disabled={photoBusy}
-                  className="mt-1 text-xs font-semibold text-destructive hover:underline disabled:opacity-60"
-                >
-                  Remove photo
-                </button>
+              {canChangePhoto && (
+                <div className="mt-[6px] flex flex-wrap items-center gap-x-[14px] gap-y-[4px]">
+                  <button
+                    type="button"
+                    onClick={() => fileRef.current?.click()}
+                    disabled={photoBusy}
+                    className="inline-flex items-center gap-[6px] text-[13px] leading-[18px] font-semibold text-primary hover:underline disabled:opacity-60"
+                  >
+                    {photoBusy ? (
+                      <Loader2 className="h-[14px] w-[14px] animate-spin" />
+                    ) : (
+                      <Camera className="h-[14px] w-[14px]" />
+                    )}
+                    {user.image ? "Change photo" : "Upload photo"}
+                  </button>
+                  {user.image && (
+                    <button
+                      type="button"
+                      onClick={() => changePhoto(null)}
+                      disabled={photoBusy}
+                      className="text-[13px] leading-[18px] font-semibold text-destructive hover:underline disabled:opacity-60"
+                    >
+                      Remove photo
+                    </button>
+                  )}
+                </div>
               )}
               {photoError && (
                 <p className="mt-1 inline-flex items-center gap-1 text-xs text-destructive">

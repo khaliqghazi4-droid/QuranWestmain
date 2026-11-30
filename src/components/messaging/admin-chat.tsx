@@ -15,7 +15,7 @@ export function AdminChat({
   heightClassName,
 }: {
   currentUserId: string;
-  admin: { id: string; name: string };
+  admin: { id: string; name: string; image?: string | null };
   initialMessages: ChatMessage[];
   // Overrides the default fixed height (used by pages without a PageHeader)
   heightClassName?: string;
@@ -43,7 +43,7 @@ export function AdminChat({
     >
       <div className="flex items-center gap-2.5 px-4 py-2 border-b border-border bg-muted/30">
         <div className="relative">
-          <Avatar name={admin.name} size={32} style="micah" />
+          <Avatar name={admin.name} src={admin.image} size={32} />
           <span className="absolute -bottom-0.5 -right-0.5 grid h-4 w-4 place-items-center rounded-full bg-gradient-to-br from-primary to-accent text-primary-foreground ring-2 ring-card">
             <ShieldCheck className="h-2 w-2" />
           </span>
@@ -100,7 +100,8 @@ export function AdminChat({
         onCancelReply={() => setReplyTo(null)}
       />
       <p className="px-4 pb-1.5 text-[10px] leading-tight text-muted-foreground text-center">
-        🔒 Secure channel · text, images, PDFs, voice notes
+        <Lock className="mr-1 inline h-2.5 w-2.5 align-[-1px]" aria-hidden="true" />
+        Secure channel · text, images, PDFs, voice notes
       </p>
     </div>
   );

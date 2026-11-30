@@ -7,9 +7,10 @@ import {
   GraduationCap,
   FileText,
   Sparkles,
-  ExternalLink,
   Maximize2,
 } from "lucide-react";
+import { MushafViewer } from "./mushaf-viewer";
+import { QaidaViewer } from "./qaida-viewer";
 
 type TabKey = "quran" | "fullquran" | "qaida" | "other";
 
@@ -59,15 +60,50 @@ export function QuranTabs({ quranReader }: { quranReader: React.ReactNode }) {
   );
 }
 
-// Full Mushaf PDF from archive.org — for students who want to read the
-// whole Quran like a physical book (page-by-page navigation, zoom, etc.)
-// instead of the verse-by-verse Surah Reader.
-const FULL_QURAN_EMBED = "https://archive.org/embed/QuranArabic";
-const FULL_QURAN_PAGE = "https://archive.org/details/QuranArabic";
+// The full Mushaf for students who want to read the whole Quran like a
+// physical book, instead of the verse-by-verse Surah Reader. The pages show
+// in our own MushafViewer; the PDF stays available as a download.
 const FULL_QURAN_PDF =
   "https://archive.org/download/QuranArabic/quran.pdf";
 
+// Full screen for a book reader: the reader covers the window, and the
+// browser goes full screen too where it allows it; leaving either one
+// leaves both.
+function useReaderFocus() {
+  const [focus, setFocus] = React.useState(false);
+
+  const setFocusMode = React.useCallback((on: boolean) => {
+    setFocus(on);
+    try {
+      if (on && !document.fullscreenElement) void document.documentElement.requestFullscreen?.().catch(() => {});
+      if (!on && document.fullscreenElement) void document.exitFullscreen?.().catch(() => {});
+    } catch {}
+  }, []);
+
+  React.useEffect(() => {
+    function onChange() {
+      if (!document.fullscreenElement) setFocus(false);
+    }
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  // No page scrolling behind the full-screen reader
+  React.useEffect(() => {
+    if (!focus) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [focus]);
+
+  return [focus, setFocusMode] as const;
+}
+
 function FullQuranPdf() {
+  const [focus, setFocusMode] = useReaderFocus();
+
   return (
     <div className="space-y-6">
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-600 via-teal-600 to-emerald-700 p-8 text-white shadow-xl">
@@ -87,14 +123,13 @@ function FullQuranPdf() {
             Reader tab for verse-by-verse audio + translations.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <a
-              href={FULL_QURAN_PAGE}
-              target="_blank"
-              rel="noopener noreferrer"
+            <button
+              type="button"
+              onClick={() => setFocusMode(true)}
               className="inline-flex items-center gap-2 rounded-full bg-white/15 backdrop-blur-md border border-white/20 px-4 py-2 text-xs font-bold hover:bg-white/25 transition-all"
             >
               <Maximize2 className="h-3.5 w-3.5" /> Open Fullscreen
-            </a>
+            </button>
             <a
               href={FULL_QURAN_PDF}
               target="_blank"
@@ -103,55 +138,23 @@ function FullQuranPdf() {
             >
               <FileText className="h-3.5 w-3.5" /> Download PDF
             </a>
-            <a
-              href={FULL_QURAN_PAGE}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full bg-white/15 backdrop-blur-md border border-white/20 px-4 py-2 text-xs font-bold hover:bg-white/25 transition-all"
-            >
-              <ExternalLink className="h-3.5 w-3.5" /> View on Archive.org
-            </a>
           </div>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-border bg-card overflow-hidden">
-        <div className="px-4 py-3 border-b border-border bg-muted/30 flex items-center gap-2">
-          <FileText className="h-4 w-4 text-primary" />
-          <p className="text-sm font-bold">Full Quran — Mushaf edition</p>
-          <a
-            href={FULL_QURAN_PAGE}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="ml-auto text-[11px] text-primary font-semibold hover:underline inline-flex items-center gap-1"
-          >
-            Open in new tab <ExternalLink className="h-3 w-3" />
-          </a>
-        </div>
-        <iframe
-          src={FULL_QURAN_EMBED}
-          title="Full Quran"
-          allow="fullscreen"
-          loading="lazy"
-          className="w-full bg-background"
-          style={{ height: "80vh", minHeight: 600, border: 0 }}
-        />
-      </div>
+      <MushafViewer focus={focus} onFocusChange={setFocusMode} />
     </div>
   );
 }
 
-// Default Norani Qaida edition embedded inline. Archive.org's `/embed/`
-// endpoint reliably serves an in-page PDF viewer with page-by-page
-// navigation, so a student can read the whole qa'idah without leaving
-// the app. The download / open-in-new-tab buttons are provided so
-// teachers can hand the source PDF to students for offline study.
-const NORANI_QAIDA_EMBED = "https://archive.org/embed/noorani-qaida";
-const NORANI_QAIDA_PAGE = "https://archive.org/details/noorani-qaida";
+// The Norani Qaida, read page by page in our own QaidaViewer (pages kept in
+// /public/qaida). The PDF stays available as a download for offline study.
 const NORANI_QAIDA_PDF =
   "https://archive.org/download/noorani-qaida/Noorani%20Qaida.pdf";
 
 function NoraniQaidaPlaceholder() {
+  const [focus, setFocusMode] = useReaderFocus();
+
   return (
     <div className="space-y-6">
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-accent to-primary p-8 text-primary-foreground shadow-xl shadow-primary/20">
@@ -171,14 +174,13 @@ function NoraniQaidaPlaceholder() {
             basics — the classical primer every Quran learner starts with.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <a
-              href={NORANI_QAIDA_PAGE}
-              target="_blank"
-              rel="noopener noreferrer"
+            <button
+              type="button"
+              onClick={() => setFocusMode(true)}
               className="inline-flex items-center gap-2 rounded-full bg-primary-foreground/15 backdrop-blur-md border border-primary-foreground/20 px-4 py-2 text-xs font-bold hover:bg-primary-foreground/25 transition-all"
             >
               <Maximize2 className="h-3.5 w-3.5" /> Open Fullscreen
-            </a>
+            </button>
             <a
               href={NORANI_QAIDA_PDF}
               target="_blank"
@@ -187,40 +189,11 @@ function NoraniQaidaPlaceholder() {
             >
               <FileText className="h-3.5 w-3.5" /> Download PDF
             </a>
-            <a
-              href={NORANI_QAIDA_PAGE}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full bg-primary-foreground/15 backdrop-blur-md border border-primary-foreground/20 px-4 py-2 text-xs font-bold hover:bg-primary-foreground/25 transition-all"
-            >
-              <ExternalLink className="h-3.5 w-3.5" /> View on Archive.org
-            </a>
           </div>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-border bg-card overflow-hidden">
-        <div className="px-4 py-3 border-b border-border bg-muted/30 flex items-center gap-2">
-          <FileText className="h-4 w-4 text-primary" />
-          <p className="text-sm font-bold">Norani Qaida — full edition</p>
-          <a
-            href={NORANI_QAIDA_PAGE}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="ml-auto text-[11px] text-primary font-semibold hover:underline inline-flex items-center gap-1"
-          >
-            Open in new tab <ExternalLink className="h-3 w-3" />
-          </a>
-        </div>
-        <iframe
-          src={NORANI_QAIDA_EMBED}
-          title="Norani Qaida"
-          allow="fullscreen"
-          loading="lazy"
-          className="w-full bg-background"
-          style={{ height: "75vh", minHeight: 600, border: 0 }}
-        />
-      </div>
+      <QaidaViewer focus={focus} onFocusChange={setFocusMode} />
     </div>
   );
 }

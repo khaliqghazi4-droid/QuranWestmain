@@ -12,7 +12,7 @@ export default async function TeacherMessages() {
     getServerSession(authOptions),
     prisma.user.findFirst({
       where: { role: "ADMIN" },
-      select: { id: true, name: true },
+      select: { id: true, name: true, image: true },
       orderBy: { createdAt: "asc" },
     }),
   ]);

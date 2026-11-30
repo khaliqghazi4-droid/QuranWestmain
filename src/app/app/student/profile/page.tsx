@@ -21,6 +21,7 @@ export default async function StudentProfile() {
       bio: true,
       role: true,
       createdAt: true,
+      image: true,
     },
   });
 
@@ -43,6 +44,7 @@ export default async function StudentProfile() {
           bio: user.bio,
           role: user.role,
           createdAt: user.createdAt.toISOString(),
+          image: user.image,
         }}
       />
     </div>

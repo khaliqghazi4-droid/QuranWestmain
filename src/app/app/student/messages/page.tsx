@@ -11,7 +11,7 @@ export default async function StudentMessages() {
     getStudentViewer(),
     prisma.user.findFirst({
       where: { role: "ADMIN" },
-      select: { id: true, name: true },
+      select: { id: true, name: true, image: true },
       orderBy: { createdAt: "asc" },
     }),
   ]);

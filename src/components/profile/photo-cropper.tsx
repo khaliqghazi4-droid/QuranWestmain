@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { AlertCircle, Loader2, ZoomIn, ZoomOut } from "lucide-react";
 
 // Preview + adjust step before a profile photo is uploaded. The photo fills a
@@ -143,7 +144,10 @@ export function PhotoCropper({
     onSave(new File([blob], `avatar.${blob.type.split("/")[1]}`, { type: blob.type }));
   }
 
-  return (
+  // Rendered into the dashboard shell, not where it's used: a profile card's
+  // glass (backdrop-filter) makes `fixed` relative to that card, which
+  // squeezed the pop-up inside the card and cut it off.
+  return createPortal(
     <div
       className="fixed inset-0 z-[100] grid place-items-center bg-black/50 p-[16px] backdrop-blur-sm"
       role="dialog"
@@ -151,7 +155,7 @@ export function PhotoCropper({
       aria-labelledby="photo-cropper-title"
       onClick={(e) => e.target === e.currentTarget && onCancel()}
     >
-      <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-[20px] shadow-2xl">
+      <div className="max-h-[calc(100dvh-32px)] w-full max-w-sm overflow-y-auto rounded-2xl border border-border bg-card p-[20px] shadow-2xl">
         <h3 id="photo-cropper-title" className="text-base font-bold">
           Adjust your photo
         </h3>
@@ -263,6 +267,7 @@ export function PhotoCropper({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.querySelector(".admin-dashboard") ?? document.body
   );
 }
