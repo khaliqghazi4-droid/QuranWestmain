@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import Image from "next/image";
-import { motion, useMotionValueEvent, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
+import { motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { Accent, Eyebrow, SectionHeading, Words } from "@/components/lux/effects";
 import { useMinWidth } from "@/components/noor/motion";
 
@@ -37,17 +37,15 @@ const reasons = [
 ];
 
 const HEADER = 68; // the slim sticky header, which the pinned panel sits under
-// The page settles at the start, middle and end of the cards' scrolling
-// (one screen per reason, so three screens in all): 0, 1.5 and 3 screens down
-const TRAVEL = reasons.length;
-const STOP = TRAVEL / (reasons.length - 1);
+// On laptops the cards come up over 1.8 screens of scrolling in all (0.9
+// each), about the distance a card travels, so it moves with the scroll
+const TRAVEL = 1.8;
 // Once the last card is up, the panel stays pinned for this many more screens
 // of scrolling, so the card is seen before the page moves on
-const HOLD = 0.5;
-// Below lg there is no settling, only swiping, and a screen per reason felt
-// slow: there the cards come up over 0.8 of a screen in all (0.4 each) and
-// the hold is 0.15 of a screen. The section's height (in its classes)
-// follows: 1 + 0.8 + 0.15 = 1.95 screens below lg, 1 + 3 + 0.5 = 4.5 from lg.
+const HOLD = 0.3;
+// Below lg the cards come up over 0.8 of a screen in all (0.4 each) and the
+// hold is 0.15 of a screen. The section's height (in its classes) follows:
+// 1 + 0.8 + 0.15 = 1.95 screens below lg, 1 + 1.8 + 0.3 = 3.1 from lg.
 const PHONE_TRAVEL = 0.8;
 const PHONE_HOLD = 0.15;
 
@@ -55,8 +53,7 @@ const PHONE_HOLD = 0.15;
 // up from the start; each one after it comes up over its own share of the
 // section's scrolling, starting the moment the one before it is fully up
 // (with three: the second over the first half, the third over the second),
-// so the scrolling never runs on with nothing moving. The page settles where
-// one card is fully up and the next is about to start.
+// so the scrolling never runs on with nothing moving.
 // `snap`: reduced motion, where a card is either down or up.
 function arrival(v, k, snap = false) {
   if (k === 0) return 1;
@@ -138,10 +135,10 @@ function StackCard({ reason, index, progress }) {
   );
 }
 
-// The section is four and a half screens tall on laptops (under two
+// The section is about three screens tall on laptops (under two
 // below lg) and its panel stays pinned under the header, with the heading on
 // top and the three reasons below as a pile of cards: scrolling brings each
-// reason's card up over the last one (on laptops the page settles on each),
+// reason's card up over the last one, in step with the scroll,
 // and fills its bar. After the last card, the panel holds still for a moment
 // before the page moves on.
 export default function WhyFamilies() {
@@ -157,8 +154,6 @@ export default function WhyFamilies() {
   useMotionValueEvent(progress, "change", (v) => {
     setActive(Math.min(reasons.length - 1, Math.max(0, Math.round(v * (reasons.length - 1)))));
   });
-  // The cards follow the scroll through a light spring, so they glide
-  const cardProgress = useSpring(progress, { stiffness: 120, damping: 26, mass: 0.4 });
   // Each reason's bar fills as its card comes up (the first one's is full)
   const bars = [
     useTransform(progress, (v) => arrival(v, 0)),
@@ -166,7 +161,7 @@ export default function WhyFamilies() {
     useTransform(progress, (v) => arrival(v, 2)),
   ];
 
-  // Scroll to the point where the page settles on a reason
+  // Scroll to the point where a reason's card is fully up
   const goTo = (i) => {
     const el = sectionRef.current;
     if (!el) return;
@@ -180,18 +175,8 @@ export default function WhyFamilies() {
     // Height in classes, not from `wide`, so it's right from the first paint
     <section
       ref={sectionRef}
-      className="relative h-[calc((100svh-68px)*1.95)] bg-[#FBF7EE] lg:h-[calc((100svh-68px)*4.5)]"
+      className="relative h-[calc((100svh-68px)*1.95)] bg-[#FBF7EE] lg:h-[calc((100svh-68px)*3.1)]"
     >
-      {/* One snap point per reason (snapping is on laptops only) */}
-      {reasons.map((r, k) => (
-        <div
-          key={r.title}
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 hidden h-[calc(100svh-68px)] lg:block lg:snap-start"
-          style={{ top: `calc((100svh - ${HEADER}px) * ${k * STOP})` }}
-        />
-      ))}
-
       <div className="sticky top-[68px] h-[calc(100svh-68px)] overflow-hidden">
         <div className="mx-auto flex h-full w-full max-w-[88rem] flex-col px-[1rem] pb-[clamp(1rem,3vh,2rem)] pt-[clamp(1.25rem,3.5vh,2.5rem)] sm:px-[1.5rem] lg:px-[2.5rem]">
           {/* Heading, with the counter and one bar per reason beside it */}
@@ -229,7 +214,7 @@ export default function WhyFamilies() {
           {/* The pile of cards */}
           <div className="relative mt-[clamp(1rem,3vh,2rem)] min-h-0 flex-1">
             {reasons.map((r, i) => (
-              <StackCard key={r.title} reason={r} index={i} progress={cardProgress} />
+              <StackCard key={r.title} reason={r} index={i} progress={progress} />
             ))}
           </div>
         </div>

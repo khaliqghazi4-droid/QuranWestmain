@@ -92,17 +92,6 @@
   font-family:
     var(--font-amiri, "Amiri"), "Noto Naskh Arabic", "Traditional Arabic", serif !important;
 }
-@media (min-width: 1024px) and (min-height: 600px) {
-  html:has(.noor-snap) {
-    scroll-snap-type: y mandatory;
-    scroll-padding-top: 68px;
-  }
-
-  .noor-snap [class*="lg:snap-start"] {
-    scroll-snap-stop: always;
-  }
-}
-
 :root {
   /* Base */
   --background: 45 35% 97%;
