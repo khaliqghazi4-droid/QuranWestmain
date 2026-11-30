@@ -2,40 +2,60 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import {
-  Filter,
-  CheckCircle2,
-  XCircle,
-  Clock,
-  CalendarDays,
-  User,
-  ClipboardCheck,
-  Download,
-} from "lucide-react";
+import { ArrowLeft, CheckCircle2, XCircle, Clock, ClipboardCheck, Download, Percent } from "lucide-react";
 import { Avatar } from "@/components/avatar";
+import { FilterSelect, type FilterOption } from "@/components/admin/filter-select";
 import { formatSlotRange } from "@/lib/shifts";
 import { downloadCsv, safeFilename } from "@/lib/csv";
+import { AttendanceStats } from "./attendance-stats";
 
 export type StudentHistoryRow = {
   id: string;
-  date: string;       // ISO
-  startTime: string;  // HH:MM PKT
+  date: string; // ISO
+  startTime: string; // HH:MM PKT
   courseName: string;
   status: "PRESENT" | "ABSENT" | "LATE";
-  markedAt: string;   // ISO
+  markedAt: string; // ISO
 };
 
 type Student = { id: string; name: string };
 
+const pillBtn =
+  "adm-badge inline-flex items-center gap-[6px] rounded-full px-[14px] py-[8px] text-[13px] font-semibold leading-[20px] text-primary transition-[filter,box-shadow] disabled:pointer-events-none disabled:opacity-50";
+
+const fmtDay = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-US", {
+    timeZone: "UTC",
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+const fmtMarked = (iso: string) =>
+  new Date(iso).toLocaleString("en-US", {
+    timeZone: "Asia/Karachi",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+
+// One student's full attendance with this teacher: a toolbar (back to the
+// day view, another student, CSV), the student with their counts, then every
+// marked class. Admin look: glass cards, navy pills, a table that turns into
+// a list on phones.
 export function StudentHistoryView({
   students,
   selectedStudentId,
   studentName,
+  studentImage,
   rows,
 }: {
   students: Student[];
   selectedStudentId: string;
   studentName: string;
+  studentImage: string | null;
   rows: StudentHistoryRow[];
 }) {
   const router = useRouter();
@@ -79,162 +99,118 @@ export function StudentHistoryView({
   const total = rows.length;
   const attendancePct = total === 0 ? 0 : Math.round(((present + late) / total) * 100);
 
+  const studentOptions: FilterOption<string>[] = [
+    { value: "", label: "All students (daily view)" },
+    ...students.map((s) => ({ value: s.id, label: s.name })),
+  ];
+
   return (
-    <div className="space-y-4">
-      {/* Filter bar */}
-      <div className="rounded-2xl border border-border bg-card p-4 flex flex-wrap items-center gap-3">
-        <div className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-primary/15 to-accent/15 text-primary">
-          <Filter className="h-4 w-4" />
-        </div>
-        <select
-          value={selectedStudentId}
-          onChange={(e) => pickStudent(e.target.value)}
-          className="rounded-full border border-border bg-background px-4 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 min-w-[200px]"
-        >
-          <option value="">All students (daily view)</option>
-          {students.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
+    <div className="space-y-5">
+      {/* relative z-[5]: the student menu opens over the cards below */}
+      <div className="adm-glass relative z-[5] flex flex-wrap items-center gap-[10px] rounded-2xl border-[1px] border-border bg-card px-[16px] py-[14px] sm:px-[20px]">
         <button
           onClick={() => pickStudent("")}
-          className="text-xs font-semibold text-muted-foreground hover:text-foreground"
+          className="adm-tile inline-flex items-center gap-[8px] rounded-full border-[1px] border-border bg-background px-[14px] py-[8px] text-[13px] font-semibold leading-[20px] text-muted-foreground transition-colors hover:text-primary"
         >
-          ← Back to daily view
+          <ArrowLeft className="h-4 w-4" /> Daily view
         </button>
         <div className="flex-1" />
+        <FilterSelect label="Student" value={selectedStudentId} onChange={pickStudent} options={studentOptions} />
         <button
           onClick={exportCsv}
           disabled={rows.length === 0}
           title={`Download ${studentName}'s attendance as CSV`}
-          className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-sm font-semibold hover:bg-muted disabled:opacity-60"
+          className={pillBtn}
         >
           <Download className="h-3.5 w-3.5" /> Export CSV
         </button>
       </div>
 
-      {/* Student header card */}
-      <div className="rounded-2xl border border-border bg-card p-5">
-        <div className="flex items-center gap-3 flex-wrap">
-          <Avatar name={studentName} size={48} style="micah" />
-          <div className="flex-1 min-w-0">
-            <p className="text-base font-bold inline-flex items-center gap-2">
-              <User className="h-4 w-4 text-muted-foreground" /> {studentName}
-            </p>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {total} class record{total === 1 ? "" : "s"} ·{" "}
-              <span className="font-bold text-foreground">{attendancePct}%</span> attendance
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          <SummaryCard
-            label="Present"
-            value={present}
-            className="bg-emerald-500/10 text-emerald-700"
-          />
-          <SummaryCard
-            label="Late"
-            value={late}
-            className="bg-[hsl(var(--gold)/0.1)] text-[hsl(var(--gold))]"
-          />
-          <SummaryCard
-            label="Absent"
-            value={absent}
-            className="bg-destructive/10 text-destructive"
-          />
+      {/* The student */}
+      <div className="adm-glass flex flex-wrap items-center gap-[14px] rounded-2xl border-[1px] border-border bg-card px-[20px] py-[18px]">
+        <Avatar name={studentName} src={studentImage} size={56} />
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-[18px] font-bold leading-[24px]">{studentName}</h2>
+          <p className="mt-[2px] text-[12.5px] leading-[18px] text-muted-foreground">
+            {total} class {total === 1 ? "record" : "records"} with you
+          </p>
         </div>
       </div>
 
-      {/* History list */}
-      <div className="rounded-2xl border border-border bg-card overflow-hidden">
+      <AttendanceStats
+        items={[
+          { label: "Attendance", value: `${attendancePct}%`, icon: Percent },
+          { label: "Present", value: present, icon: CheckCircle2, tone: "present" },
+          { label: "Late", value: late, icon: Clock, tone: "late" },
+          { label: "Absent", value: absent, icon: XCircle, tone: "absent" },
+        ]}
+      />
+
+      <section className="adm-glass overflow-hidden rounded-2xl border-[1px] border-border bg-card">
+        <div className="px-[20px] py-[14px]">
+          <h2 className="text-[15px] font-bold leading-[20px]">Class records</h2>
+          <p className="text-[12px] leading-[16px] text-muted-foreground">Newest first · times in PKT</p>
+        </div>
+
         {rows.length === 0 ? (
-          <div className="p-12 text-center">
-            <ClipboardCheck className="mx-auto h-12 w-12 text-muted-foreground/40" />
-            <p className="mt-4 text-sm font-semibold">No attendance records yet</p>
-            <p className="mt-1 text-xs text-muted-foreground max-w-md mx-auto">
+          <div className="adm-rows border-t border-border px-[20px] py-[40px] text-center">
+            <div className="adm-icon mx-auto grid h-12 w-12 place-items-center rounded-lg bg-primary/10 text-primary">
+              <ClipboardCheck className="h-6 w-6" />
+            </div>
+            <p className="mt-[12px] text-[14px] font-semibold leading-[20px]">No attendance records yet</p>
+            <p className="mx-auto mt-[4px] max-w-md text-[12.5px] leading-[18px] text-muted-foreground">
               When you mark a class for {studentName}, it will appear here.
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="bg-muted/40">
-                <tr className="text-left">
-                  <th className="px-4 py-3 font-semibold uppercase tracking-wide text-muted-foreground">
-                    Date
-                  </th>
-                  <th className="px-4 py-3 font-semibold uppercase tracking-wide text-muted-foreground">
-                    Class
-                  </th>
-                  <th className="px-4 py-3 font-semibold uppercase tracking-wide text-muted-foreground">
-                    Course
-                  </th>
-                  <th className="px-4 py-3 font-semibold uppercase tracking-wide text-muted-foreground">
-                    Status
-                  </th>
-                  <th className="px-4 py-3 font-semibold uppercase tracking-wide text-muted-foreground">
-                    Marked at
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {rows.map((r) => (
-                  <tr key={r.id} className="hover:bg-muted/20">
-                    <td className="px-4 py-3 inline-flex items-center gap-1.5 font-semibold">
-                      <CalendarDays className="h-3 w-3 text-muted-foreground" />
-                      {new Date(r.date).toLocaleDateString("en-US", {
-                        timeZone: "UTC",
-                        weekday: "short",
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      })}
-                    </td>
-                    <td className="px-4 py-3 font-mono">
-                      {formatSlotRange(r.startTime)} <span className="text-[10px] text-muted-foreground">PKT</span>
-                    </td>
-                    <td className="px-4 py-3">{r.courseName}</td>
-                    <td className="px-4 py-3">
-                      <StatusPill status={r.status} />
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {new Date(r.markedAt).toLocaleString("en-US", {
-                        timeZone: "Asia/Karachi",
-                        month: "short",
-                        day: "numeric",
-                        hour: "numeric",
-                        minute: "2-digit",
-                        hour12: true,
-                      })}
-                    </td>
+          <>
+            <div className="hidden overflow-x-auto border-t border-border md:block">
+              <table className="w-full min-w-[640px]">
+                <thead>
+                  <tr className="border-b border-border text-left text-[11px] uppercase tracking-[0.06em] text-muted-foreground">
+                    <th className="px-[20px] py-[12px] font-semibold">Date</th>
+                    <th className="px-[20px] py-[12px] font-semibold">Class</th>
+                    <th className="px-[20px] py-[12px] font-semibold">Course</th>
+                    <th className="px-[20px] py-[12px] font-semibold">Status</th>
+                    <th className="px-[20px] py-[12px] font-semibold">Marked at</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
+                </thead>
+                <tbody className="adm-rows divide-y divide-border">
+                  {rows.map((r) => (
+                    <tr key={r.id} className="align-middle text-[13px] transition-colors hover:bg-muted/30">
+                      <td className="whitespace-nowrap px-[20px] py-[12px] font-semibold">{fmtDay(r.date)}</td>
+                      <td className="whitespace-nowrap px-[20px] py-[12px]">
+                        {formatSlotRange(r.startTime)} <span className="text-[10px] font-semibold text-muted-foreground">PKT</span>
+                      </td>
+                      <td className="px-[20px] py-[12px]">{r.courseName}</td>
+                      <td className="px-[20px] py-[12px]">
+                        <StatusPill status={r.status} />
+                      </td>
+                      <td className="whitespace-nowrap px-[20px] py-[12px] text-muted-foreground">{fmtMarked(r.markedAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
-function SummaryCard({
-  label,
-  value,
-  className,
-}: {
-  label: string;
-  value: number;
-  className: string;
-}) {
-  return (
-    <div className={`rounded-xl px-3 py-2 text-center ${className}`}>
-      <p className="text-2xl font-bold leading-tight">{value}</p>
-      <p className="text-[10px] uppercase font-semibold tracking-wide">{label}</p>
+            {/* Phones: one block per class instead of a sideways-scrolling table */}
+            <ul className="adm-rows divide-y divide-border border-t border-border md:hidden">
+              {rows.map((r) => (
+                <li key={r.id} className="space-y-[6px] px-[16px] py-[12px]">
+                  <div className="flex items-center justify-between gap-[8px]">
+                    <p className="text-[13px] font-semibold leading-[18px]">{fmtDay(r.date)}</p>
+                    <StatusPill status={r.status} />
+                  </div>
+                  <p className="text-[12px] leading-[17px] text-muted-foreground">
+                    {formatSlotRange(r.startTime)} PKT · {r.courseName}
+                  </p>
+                  <p className="text-[11px] leading-[15px] text-muted-foreground">Marked {fmtMarked(r.markedAt)}</p>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
     </div>
   );
 }
@@ -242,18 +218,18 @@ function SummaryCard({
 function StatusPill({ status }: { status: "PRESENT" | "ABSENT" | "LATE" }) {
   if (status === "PRESENT")
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+      <span className="inline-flex items-center gap-[4px] rounded-full bg-emerald-500/15 px-[10px] py-[2px] text-[11px] font-bold leading-[16px] text-emerald-700">
         <CheckCircle2 className="h-3 w-3" /> Present
       </span>
     );
   if (status === "LATE")
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-[hsl(var(--gold)/0.15)] px-2.5 py-0.5 text-[10px] font-bold text-[hsl(var(--gold))]">
+      <span className="inline-flex items-center gap-[4px] rounded-full bg-amber-500/15 px-[10px] py-[2px] text-[11px] font-bold leading-[16px] text-amber-700">
         <Clock className="h-3 w-3" /> Late
       </span>
     );
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2.5 py-0.5 text-[10px] font-bold text-destructive">
+    <span className="inline-flex items-center gap-[4px] rounded-full bg-rose-500/15 px-[10px] py-[2px] text-[11px] font-bold leading-[16px] text-rose-600">
       <XCircle className="h-3 w-3" /> Absent
     </span>
   );

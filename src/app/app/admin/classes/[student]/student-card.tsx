@@ -24,16 +24,20 @@ export function StudentCard({
   studentKey: string;
   student: ScheduleStudent;
   classes: AdminClass[];
-  // "student": the same card on the student's own Schedule page
-  viewer?: "admin" | "student";
+  // "student": the same card on the student's own Schedule page;
+  // "teacher": on the teacher's schedule page for one of their students
+  viewer?: "admin" | "student" | "teacher";
 }) {
   const slots = weeklySlots(classes);
   const isStudent = viewer === "student";
+  const isTeacher = viewer === "teacher";
   // The student page already has its "My Schedule" h1
   const Heading = isStudent ? "h2" : "h1";
   const profileHref = isStudent
     ? "/app/student/profile"
-    : student.trial
+    : isTeacher
+      ? "/app/teacher/students"
+      : student.trial
       ? "/app/admin/trials"
       : `/app/admin/students/${studentKey}`;
 
@@ -69,7 +73,7 @@ export function StudentCard({
           href={profileHref}
           className="inline-flex shrink-0 items-center gap-[6px] rounded-full border-[1px] border-border bg-background/70 px-[14px] py-[8px] text-[13px] font-semibold leading-[18px] transition-colors hover:border-primary/40 hover:text-primary"
         >
-          {isStudent ? "My profile" : student.trial ? "Open Free Trials" : "View profile"}
+          {isStudent ? "My profile" : isTeacher ? "My students" : student.trial ? "Open Free Trials" : "View profile"}
           <ArrowUpRight className="h-4 w-4" />
         </Link>
       </div>
@@ -83,6 +87,8 @@ export function StudentCard({
             "One trial class, listed below. Weekly classes start once they are added as a student."
           ) : isStudent ? (
             "No weekly classes booked yet. The academy will book them for you soon."
+          ) : isTeacher ? (
+            "No weekly classes booked yet. The admin books them into your schedule."
           ) : (
             <>
               No weekly classes booked yet. Book them on the{" "}
@@ -108,7 +114,8 @@ export function StudentCard({
                   {slot.time} – {slot.endTime}
                 </p>
                 <p className="truncate text-[12px] leading-[18px] text-muted-foreground">
-                  {slot.courseName} · with {slot.teacherName}
+                  {slot.courseName}
+                  {!isTeacher && ` · with ${slot.teacherName}`}
                 </p>
               </div>
             </div>

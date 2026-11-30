@@ -45,9 +45,11 @@ export function ClassesBoard({
   generatedAt: number;
   weeksAhead: number;
   oneStudent?: boolean;
-  // "student": the student's own Schedule page; Join opens their class room
-  viewer?: "admin" | "student";
+  // "student": the student's own Schedule page; Join opens their class room.
+  // "teacher": the teacher's own page; the same locks, the button says Start Class
+  viewer?: "admin" | "student" | "teacher";
 }) {
+  const isTeacher = viewer === "teacher";
   const [course, setCourse] = React.useState("all");
   const [student, setStudent] = React.useState("all");
   const [day, setDay] = React.useState("all"); // PKT day "YYYY-MM-DD"
@@ -243,9 +245,11 @@ export function ClassesBoard({
                               </span>
                             )}
                           </p>
-                          <p className="mt-[6px] flex items-center gap-[8px] text-[12px] leading-[18px] text-muted-foreground">
-                            <IconBadge icon={User} size={22} /> with {c.teacherName}
-                          </p>
+                          {!isTeacher && (
+                            <p className="mt-[6px] flex items-center gap-[8px] text-[12px] leading-[18px] text-muted-foreground">
+                              <IconBadge icon={User} size={22} /> with {c.teacherName}
+                            </p>
+                          )}
                         </>
                       ) : (
                         <>
@@ -294,14 +298,14 @@ export function ClassesBoard({
                         // relative: holds the sr-only text, which otherwise
                         // hangs off the scrolling main and scrolls the window
                         <span className="relative inline-flex items-center gap-1.5 rounded-full bg-foreground/[0.08] px-4 py-2 text-xs font-bold text-muted-foreground">
-                          <Lock className="h-3.5 w-3.5" /> Join
+                          <Lock className="h-3.5 w-3.5" /> {isTeacher ? "Start Class" : "Join"}
                           <span className="sr-only">(locked)</span>
                         </span>
                       ) : !live ? (
                         // The next class: Join stays shut until it starts, the
                         // time left ticking down on the button
                         <span
-                          title="Join opens when the class starts"
+                          title={isTeacher ? "Start Class opens when the class starts" : "Join opens when the class starts"}
                           className="inline-flex cursor-not-allowed select-none items-center gap-[6px] rounded-full bg-gradient-to-r from-primary to-accent px-[16px] py-[8px] text-[12px] font-bold leading-[16px] text-primary-foreground opacity-[0.6]"
                         >
                           <Lock className="h-3.5 w-3.5 shrink-0" />
@@ -313,9 +317,9 @@ export function ClassesBoard({
                         <Link
                           href={`/app/${viewer}/class/${c.roomId}`}
                           className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-primary to-accent px-4 py-2 text-xs font-bold text-primary-foreground shadow-md hover:shadow-lg"
-                          title={viewer === "admin" ? "Join as admin (camera and mic off)" : "Join your class"}
+                          title={viewer === "admin" ? "Join as admin (camera and mic off)" : isTeacher ? "Start your class" : "Join your class"}
                         >
-                          <Video className="h-3.5 w-3.5" /> Join
+                          <Video className="h-3.5 w-3.5" /> {isTeacher ? "Start Class" : "Join"}
                         </Link>
                       )}
                     </div>

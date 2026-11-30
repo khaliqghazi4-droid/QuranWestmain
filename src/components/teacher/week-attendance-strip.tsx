@@ -66,9 +66,11 @@ export function WeekAttendanceStrip({ days }: { days: AttendanceDay[] }) {
                 TODAY
               </span>
             )}
-            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide">
+            {/* a span, not a <p>: inside the admin's glass cards an uppercase
+                <p> turns into an eyebrow label with a leading dash */}
+            <span className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wide">
               {d.label}
-            </p>
+            </span>
             <p className="text-base font-bold mt-0.5">{d.dayOfMonth}</p>
 
             <div className="mt-2 flex flex-col items-center gap-0.5 min-h-[50px]">

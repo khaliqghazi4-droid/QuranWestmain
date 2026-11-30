@@ -6,11 +6,11 @@ import { ScheduleShell } from "../shell";
 // A student's schedule page: the way back to the Classes cards, and its
 // placeholder while the data loads (page.tsx's Suspense and loading.tsx)
 
-export function BackToClasses() {
+export function BackToClasses({ href = "/app/admin/classes" }: { href?: string }) {
   // A glass pill: it sits straight on the background video
   return (
     <Link
-      href="/app/admin/classes"
+      href={href}
       className="adm-glass inline-flex items-center gap-[8px] rounded-full border-[1px] border-border bg-card px-[14px] py-[7px] text-[13px] font-semibold leading-[18px] text-muted-foreground transition-colors hover:text-primary"
     >
       <ArrowLeft className="h-4 w-4" /> Back to Classes

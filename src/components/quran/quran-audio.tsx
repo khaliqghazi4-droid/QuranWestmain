@@ -1,0 +1,515 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { Play, Pause, Loader2, Volume1, Volume2, VolumeX, X } from "lucide-react";
+import type { VerseTiming } from "@/lib/quran-api";
+import { ACTIVE_AUDIO } from "./audio-player";
+import { useRecitation } from "./recitation-sync";
+
+// The surah recitation player for the whole dashboard. It lives in the
+// dashboard shell, not on the surah page, so a recitation keeps playing while
+// the reader moves to other pages, with the floating controls along. A surah
+// page offers its recitation (the controls show it, ready to play) and
+// follows the audio when it is that surah that plays: the verse and word
+// being recited are centred and lit (FollowChapterAudio).
+
+export type ChapterTrack = {
+  surahId: number;
+  name: string;
+  // the surah page, to go back to it from another page
+  href: string;
+  url: string;
+  timings: VerseTiming[];
+  // each verse's words (index = word position - 1), so the controls can show
+  // the word being recited while the reader is on another page
+  words: Record<number, string[]>;
+};
+
+// Where a recitation is at a time: the verse, and the word if one is sounding
+// (kept through the short gaps between words by the caller)
+function placeAt(t: ChapterTrack, seconds: number) {
+  const ms = seconds * 1000;
+  const hit = t.timings.find((x) => ms >= x.from && ms < x.to);
+  if (!hit) return null;
+  const word = hit.words.find(([, from, to]) => ms >= from && ms < to);
+  return { verse: hit.verse, word: word ? word[0] : null };
+}
+
+type QuranAudio = {
+  // the surah loaded into the player (playing or paused), if any
+  track: ChapterTrack | null;
+  // the surah the page on screen offers, if any
+  offer: ChapterTrack | null;
+  setOffer: (t: ChapterTrack) => void;
+  // clears the offer only if it is still this one (the next page may have set its own)
+  clearOffer: (url: string) => void;
+  play: (t: ChapterTrack) => void;
+  toggle: () => void;
+  stop: () => void;
+  seek: (seconds: number) => void;
+  setMuted: (m: boolean) => void;
+  setVolume: (v: number) => void;
+  playing: boolean;
+  loading: boolean;
+  error: boolean;
+  time: number;
+  duration: number;
+  muted: boolean;
+  volume: number;
+};
+
+const QuranAudioContext = React.createContext<QuranAudio | null>(null);
+
+export function useQuranAudio() {
+  return React.useContext(QuranAudioContext);
+}
+
+const lastVerseEnd = (t: ChapterTrack) => (t.timings.length ? Math.max(...t.timings.map((x) => x.to)) / 1000 : 0);
+
+export function QuranAudioProvider({
+  suspend = false,
+  children,
+}: {
+  // the class room: the recitation pauses there and its controls hide
+  suspend?: boolean;
+  children: React.ReactNode;
+}) {
+  const ref = React.useRef<HTMLAudioElement | null>(null);
+  const [track, setTrack] = React.useState<ChapterTrack | null>(null);
+  const [offer, setOfferState] = React.useState<ChapterTrack | null>(null);
+  const [playing, setPlaying] = React.useState(false);
+  const [loading, setLoading] = React.useState(false);
+  const [error, setError] = React.useState(false);
+  const [time, setTime] = React.useState(0);
+  const [duration, setDuration] = React.useState(0);
+  const [muted, setMutedState] = React.useState(false);
+  const [volume, setVolumeState] = React.useState(1);
+
+  React.useEffect(() => {
+    const a = ref.current;
+    if (!a) return;
+    const onPlay = () => {
+      if (ACTIVE_AUDIO.current && ACTIVE_AUDIO.current !== a) ACTIVE_AUDIO.current.pause();
+      ACTIVE_AUDIO.current = a;
+      setPlaying(true);
+    };
+    const onPause = () => setPlaying(false);
+    const onEnded = () => setPlaying(false);
+    const onTime = () => setTime(a.currentTime);
+    const onWait = () => setLoading(true);
+    const onReady = () => setLoading(false);
+    const onMeta = () => setDuration(Number.isFinite(a.duration) ? a.duration : 0);
+    const onVolume = () => {
+      setMutedState(a.muted);
+      setVolumeState(a.volume);
+    };
+    const onError = () => {
+      setLoading(false);
+      if (a.getAttribute("src")) setError(true);
+    };
+    const events: [string, () => void][] = [
+      ["play", onPlay],
+      ["pause", onPause],
+      ["ended", onEnded],
+      ["timeupdate", onTime],
+      ["waiting", onWait],
+      ["canplay", onReady],
+      ["playing", onReady],
+      ["loadedmetadata", onMeta],
+      ["durationchange", onMeta],
+      ["volumechange", onVolume],
+      ["error", onError],
+    ];
+    for (const [e, fn] of events) a.addEventListener(e, fn);
+    return () => {
+      for (const [e, fn] of events) a.removeEventListener(e, fn);
+    };
+  }, []);
+
+  // Entering the class room pauses the recitation
+  React.useEffect(() => {
+    if (suspend) ref.current?.pause();
+  }, [suspend]);
+
+  const start = React.useCallback(() => {
+    const a = ref.current;
+    if (!a) return;
+    setError(false);
+    const p = a.play();
+    if (p?.catch) p.catch(() => setError(true));
+  }, []);
+
+  const play = React.useCallback(
+    (t: ChapterTrack) => {
+      const a = ref.current;
+      if (!a) return;
+      if (track?.url !== t.url) {
+        a.src = t.url;
+        setTime(0);
+        setDuration(0);
+        setTrack(t);
+      }
+      start();
+    },
+    [track, start]
+  );
+
+  const toggle = React.useCallback(() => {
+    const a = ref.current;
+    if (!a || !track) return;
+    if (a.paused) start();
+    else a.pause();
+  }, [track, start]);
+
+  const stop = React.useCallback(() => {
+    const a = ref.current;
+    if (a) {
+      a.pause();
+      a.removeAttribute("src");
+      a.load();
+    }
+    setTrack(null);
+    setTime(0);
+    setDuration(0);
+    setError(false);
+  }, []);
+
+  const seek = React.useCallback((seconds: number) => {
+    const a = ref.current;
+    if (!a) return;
+    a.currentTime = Math.max(0, seconds);
+    setTime(a.currentTime);
+  }, []);
+
+  const setMuted = React.useCallback((m: boolean) => {
+    if (ref.current) ref.current.muted = m;
+  }, []);
+
+  // 0–1; moving it up from silence also unmutes
+  const setVolume = React.useCallback((v: number) => {
+    const a = ref.current;
+    if (!a) return;
+    a.volume = Math.min(1, Math.max(0, v));
+    a.muted = v === 0;
+  }, []);
+
+  const setOffer = React.useCallback((t: ChapterTrack) => setOfferState(t), []);
+  const clearOffer = React.useCallback(
+    (url: string) => setOfferState((cur) => (cur?.url === url ? null : cur)),
+    []
+  );
+
+  const value = React.useMemo<QuranAudio>(
+    () => ({
+      track,
+      offer,
+      setOffer,
+      clearOffer,
+      play,
+      toggle,
+      stop,
+      seek,
+      setMuted,
+      setVolume,
+      playing,
+      loading,
+      error,
+      time,
+      duration: duration || (track ? lastVerseEnd(track) : 0),
+      muted,
+      volume,
+    }),
+    [track, offer, setOffer, clearOffer, play, toggle, stop, seek, setMuted, setVolume, playing, loading, error, time, duration, muted, volume]
+  );
+
+  return (
+    <QuranAudioContext.Provider value={value}>
+      <audio ref={ref} preload="none" />
+      {children}
+    </QuranAudioContext.Provider>
+  );
+}
+
+// ---- On a surah page ------------------------------------------------------
+
+// Offers the page's surah to the player while the page is open
+export function OfferChapterAudio({ track }: { track: ChapterTrack }) {
+  const audio = useQuranAudio();
+  const setOffer = audio?.setOffer;
+  const clearOffer = audio?.clearOffer;
+  React.useEffect(() => {
+    if (!setOffer || !clearOffer) return;
+    setOffer(track);
+    return () => clearOffer(track.url);
+    // the track is the same object for the page's life
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setOffer, clearOffer, track.url]);
+  return null;
+}
+
+// Lights the verse and word being recited, when the player plays this surah.
+// Opening the page mid-recitation picks up the place at once.
+export function FollowChapterAudio({ surahId }: { surahId: number }) {
+  const audio = useQuranAudio();
+  const recitation = useRecitation();
+  const last = React.useRef<number | null>(null);
+  const mine = audio?.track?.surahId === surahId ? audio.track : null;
+  const time = audio?.time ?? 0;
+  const playing = audio?.playing ?? false;
+
+  React.useEffect(() => {
+    if (!recitation) return;
+    if (!mine) {
+      if (last.current !== null) {
+        last.current = null;
+        recitation.setActive(null);
+      }
+      return;
+    }
+    const ms = time * 1000;
+    const place = placeAt(mine, time);
+    if (!place) {
+      // finished: nothing lit
+      if (!playing && last.current !== null && ms >= (mine.timings.at(-1)?.to ?? Infinity) - 50) {
+        last.current = null;
+        recitation.setActive(null);
+      }
+      return;
+    }
+    if (place.verse !== last.current) {
+      last.current = place.verse;
+      recitation.setActive(place.verse);
+    }
+    // the word: kept lit through the short gaps between words
+    if (place.word) recitation.words.set(place.verse, place.word);
+  }, [mine, time, playing, recitation]);
+
+  return null;
+}
+
+// The surah header's Play / Pause: plays this page's surah (the one the page
+// offers, so the surah's words aren't sent to the browser twice)
+export function ChapterPlayButton({ url }: { url: string }) {
+  const audio = useQuranAudio();
+  if (!audio) return null;
+  const track = audio.track?.url === url ? audio.track : audio.offer?.url === url ? audio.offer : null;
+  const isMine = audio.track?.url === url;
+  const playing = isMine && audio.playing;
+  const loading = isMine && audio.loading;
+  return (
+    <button
+      type="button"
+      onClick={() => (isMine ? audio.toggle() : track && audio.play(track))}
+      disabled={loading || !track}
+      title={isMine && audio.error ? "Audio failed to load" : undefined}
+      className="inline-flex items-center gap-2 rounded-full bg-[hsl(var(--gold))] px-5 py-2 text-sm font-bold text-[hsl(220_32%_10%)] shadow-md transition-all hover:shadow-lg disabled:opacity-60"
+    >
+      {loading ? (
+        <Loader2 className="h-4 w-4 animate-spin" />
+      ) : playing ? (
+        <Pause className="h-4 w-4 fill-current" />
+      ) : (
+        <Play className="h-4 w-4 fill-current" />
+      )}
+      {playing ? "Pause Audio" : "Play Audio"}
+    </button>
+  );
+}
+
+// ---- The floating controls -------------------------------------------------
+
+// The player is all gold, the same in both themes (inline, so no theme rule
+// turns it navy): a metallic gradient, dark ink for the icons and time, and
+// the Play button the other way round (ink circle, gold icon)
+const GOLD = "linear-gradient(135deg, #f4dc98 0%, #d9ad55 45%, #a87a2e 100%)";
+const GOLD_INK = "#19140b";
+const GOLD_ICON = "#f1d48a";
+
+function clock(s: number) {
+  if (!Number.isFinite(s) || s < 0) s = 0;
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = Math.floor(s % 60);
+  const mm = h ? String(m).padStart(2, "0") : String(m);
+  return `${h ? `${h}:` : ""}${mm}:${String(sec).padStart(2, "0")}`;
+}
+
+// Held at the foot of the screen on every dashboard page, centred over the
+// content, not the sidebar. It shows the surah that is playing, or else the one the page on
+// screen offers. Away from that surah's page, a small tag above it names the
+// surah (a link back) with a close button that stops the recitation.
+// Volume on the left (hover slides out its control), Play/Pause in the
+// middle, the time on the right, and a progress line along the top.
+// The surah the controls show: the one playing, or else the one the page on
+// screen offers, or the paused one
+function shownTrack(a: QuranAudio | null) {
+  if (!a) return null;
+  return a.track && (a.playing || !a.offer) ? a.track : (a.offer ?? a.track);
+}
+
+// Room at the end of the scrolling page while the controls show, so its last
+// lines can scroll up clear of them
+export function QuranAudioSpacer() {
+  const a = useQuranAudio();
+  const shown = shownTrack(a);
+  if (!a || !shown) return null;
+  const away = a.track?.url === shown.url && a.offer?.url !== shown.url;
+  return <div aria-hidden="true" className={away ? "h-[124px]" : "h-[84px]"} />;
+}
+
+export function QuranAudioBar() {
+  const a = useQuranAudio();
+  // the last word heard, kept through the short gaps between words
+  const lastWord = React.useRef<{ verse: number; word: number } | null>(null);
+  const shown = shownTrack(a);
+  if (!a || !shown) return null;
+
+  const isLoaded = a.track?.url === shown.url;
+  const time = isLoaded ? a.time : 0;
+  const duration = isLoaded ? a.duration : lastVerseEnd(shown);
+  const progress = duration ? Math.min(1, time / duration) : 0;
+  const playing = isLoaded && a.playing;
+  const loading = isLoaded && a.loading;
+  const away = isLoaded && a.offer?.url !== shown.url;
+  const vol = a.muted ? 0 : a.volume;
+  // Away from the surah: the word being recited, with two either side
+  const place = away ? placeAt(shown, time) : null;
+  if (place?.word) lastWord.current = { verse: place.verse, word: place.word };
+  else if (place && lastWord.current?.verse !== place.verse) lastWord.current = null;
+  const at = place ? (lastWord.current ?? { verse: place.verse, word: null }) : null;
+  const verseWords = at ? (shown.words[at.verse] ?? []) : [];
+  const strip =
+    at?.word != null
+      ? verseWords
+          .map((text, i) => ({ text, pos: i + 1 }))
+          .filter((w) => Math.abs(w.pos - at.word!) <= 2)
+      : [];
+
+  return (
+    // Pinned to the foot of the content column (the shell's, beside the
+    // sidebar), whatever the page's length; QuranAudioSpacer keeps room for it
+    <div className="pointer-events-none absolute inset-x-0 bottom-[16px] z-20 flex flex-col items-center px-[16px]">
+      {away && (
+        <div
+          className="pointer-events-auto mb-[6px] inline-flex max-w-full items-center gap-[4px] rounded-full border-[1px] border-[#f6e3ad] py-[3px] pl-[12px] pr-[3px] text-[12px] font-semibold leading-[18px] shadow-md"
+          style={{ backgroundImage: GOLD, color: GOLD_INK }}
+        >
+          <Link href={shown.href} className="shrink-0 truncate hover:underline" title="Back to the surah">
+            {at ? `${shown.name} · ${shown.surahId}:${at.verse}` : `${playing ? "Now playing" : "Paused"}: ${shown.name}`}
+          </Link>
+          {strip.length > 0 && (
+            <span
+              dir="rtl"
+              className="quran-text ml-[6px] flex min-w-0 items-center gap-[6px] overflow-hidden text-[20px] leading-[30px]"
+              aria-live="off"
+            >
+              {strip.map((w) => (
+                <span
+                  key={`${at!.verse}-${w.pos}`}
+                  className="shrink-0 rounded-md px-[5px] transition-colors duration-150"
+                  style={w.pos === at!.word ? { backgroundColor: GOLD_INK, color: GOLD_ICON } : { color: "rgb(25 20 11 / 0.6)" }}
+                >
+                  {w.text}
+                </span>
+              ))}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={a.stop}
+            aria-label="Stop and close the player"
+            title="Stop and close"
+            className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full transition-colors hover:bg-black/15"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Solid (not glass): verses scroll under it and must not show through */}
+      <div
+        className="pointer-events-auto relative w-full max-w-[380px] rounded-full border-[1px] border-[#f6e3ad] shadow-[0_18px_40px_-12px_rgb(120_84_24/0.6)]"
+        style={{ backgroundImage: GOLD, color: GOLD_INK }}
+      >
+        {/* progress along the top, kept clear of the round ends; click or
+            drag (the range input over it) to jump */}
+        <div className="absolute inset-x-[30px] top-[5px] h-[3px] overflow-hidden rounded-full" style={{ backgroundColor: "rgb(25 20 11 / 0.18)" }}>
+          <div className="h-full rounded-full" style={{ width: `${progress * 100}%`, backgroundColor: GOLD_INK }} />
+        </div>
+        <input
+          type="range"
+          min={0}
+          max={duration || 0}
+          step={0.1}
+          value={Math.min(time, duration || 0)}
+          onChange={(e) => a.seek(Number(e.target.value))}
+          disabled={!isLoaded || !a.duration}
+          aria-label="Seek"
+          className="absolute inset-x-[30px] top-0 h-[14px] cursor-pointer opacity-0 disabled:cursor-default"
+        />
+
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-[12px] px-[14px] pb-[8px] pt-[12px]">
+          {/* Volume: the button mutes; hovering it (or tabbing to it) slides
+              the volume control out beside it. [opacity:…], not opacity-0:
+              Bootstrap's .opacity-0 is !important */}
+          <div className="group/vol flex min-w-0 items-center justify-start">
+            <button
+              type="button"
+              onClick={() => a.setMuted(!a.muted)}
+              aria-label={a.muted ? "Unmute" : "Mute"}
+              title={a.muted ? "Unmute" : "Mute"}
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full transition-colors hover:bg-black/10"
+              style={{ color: GOLD_INK }}
+            >
+              {vol === 0 ? (
+                <VolumeX className="h-[18px] w-[18px]" />
+              ) : vol < 0.5 ? (
+                <Volume1 className="h-[18px] w-[18px]" />
+              ) : (
+                <Volume2 className="h-[18px] w-[18px]" />
+              )}
+            </button>
+            <div className="w-0 overflow-hidden [opacity:0] transition-[width,opacity] duration-200 group-hover/vol:w-[84px] group-hover/vol:[opacity:1] group-focus-within/vol:w-[84px] group-focus-within/vol:[opacity:1]">
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.01}
+                value={vol}
+                onChange={(e) => a.setVolume(Number(e.target.value))}
+                aria-label="Volume"
+                className="vol-range ml-[4px] block h-[18px] w-[76px] cursor-pointer appearance-none bg-transparent"
+                style={{ "--vol": `${vol * 100}%` } as React.CSSProperties}
+              />
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => (isLoaded ? a.toggle() : a.play(shown))}
+            disabled={loading}
+            aria-label={playing ? "Pause" : "Play"}
+            title={isLoaded && a.error ? "Audio failed to load" : playing ? "Pause" : "Play"}
+            className="grid h-12 w-12 place-items-center rounded-full shadow-[0_8px_18px_-6px_rgb(25_20_11/0.6)] transition-transform hover:scale-105 disabled:opacity-70"
+            style={{ backgroundColor: GOLD_INK, color: GOLD_ICON }}
+          >
+            {loading ? (
+              <Loader2 className="h-5 w-5 animate-spin" />
+            ) : playing ? (
+              <Pause className="h-5 w-5 fill-current" />
+            ) : (
+              <Play className="ml-[2px] h-5 w-5 fill-current" />
+            )}
+          </button>
+
+          <div className="flex justify-end">
+            <span className="whitespace-nowrap text-[12.5px] font-semibold tabular-nums leading-[18px]" style={{ color: "rgb(25 20 11 / 0.7)" }}>
+              <span style={{ color: GOLD_INK }}>{clock(time)}</span> / {clock(duration)}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

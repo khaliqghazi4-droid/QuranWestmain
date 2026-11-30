@@ -7,6 +7,7 @@ import { DashboardHeader } from "@/components/dashboard/header";
 // Earlier light-mode backdrops, kept to swap back: BrandPattern
 // (brand-pattern.tsx), StarLattice (star-lattice.tsx) and WaveMesh (wave-mesh.tsx)
 import { VideoBackdrop } from "@/components/dashboard/video-backdrop";
+import { QuranAudioBar, QuranAudioProvider, QuranAudioSpacer } from "@/components/quran/quran-audio";
 import type { Role } from "@/lib/nav-config";
 import { cn } from "@/lib/utils";
 
@@ -45,11 +46,13 @@ export function DashboardShell({
     });
   }
 
-  // Admin and student share the brand theme (colours + type); teacher keeps the original look
-  const branded = role === "admin" || role === "student";
+  // Every role shares the brand theme (colours + type)
+  const branded = role === "admin" || role === "student" || role === "teacher";
 
   return (
-    // admin-brand: the website's navy, gold and cream (globals.css)
+    // The surah player wraps everything, so a recitation outlives page changes
+    <QuranAudioProvider suspend={fullBleed}>
+    {/* admin-brand: the website's navy, gold and cream (globals.css) */}
     <div className={cn("admin-dashboard h-screen overflow-hidden flex bg-background", branded && "admin-brand")}>
       {/* Both themes: a faint, slowed-down video of the Quran on its rehal behind everything */}
       {branded && <VideoBackdrop />}
@@ -60,7 +63,8 @@ export function DashboardShell({
         collapsed={collapsed}
         onToggleCollapsed={toggleCollapsed}
       />
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+      {/* relative: the surah player's controls are pinned to its foot */}
+      <div className="relative flex-1 flex flex-col min-w-0 overflow-hidden">
         <DashboardHeader role={role} onMenuClick={() => setSidebarOpen(true)} />
         {/* overflow-x-hidden: no page ever scrolls sideways (wide tables
             scroll inside their own overflow-x-auto wrappers). The padding is
@@ -70,14 +74,19 @@ export function DashboardShell({
           className={cn(
             "flex-1 min-h-0 overflow-x-hidden animate-fade-in",
             fullBleed ? "flex flex-col overflow-y-hidden" : "overflow-y-auto px-[16px] py-[24px]",
-            // Student: every page takes the admin's black-and-gold dark mode at once
+            // Student and teacher: every page takes the admin's black-and-gold dark mode at once
             // (admin opts in page by page; the class room stays out, as on admin)
-            role === "student" && !fullBleed && "adm-night"
+            (role === "student" || role === "teacher") && !fullBleed && "adm-night"
           )}
         >
           {children}
+          {!fullBleed && <QuranAudioSpacer />}
         </main>
+        {/* The surah recitation's floating controls, on every page while a
+            recitation is loaded, so it plays on as the reader moves around */}
+        {!fullBleed && <QuranAudioBar />}
       </div>
     </div>
+    </QuranAudioProvider>
   );
 }

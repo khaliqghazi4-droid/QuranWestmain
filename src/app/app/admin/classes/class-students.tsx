@@ -50,11 +50,17 @@ export function ClassStudents({
   classes,
   generatedAt,
   weeksAhead,
+  basePath = "/app/admin/classes",
+  showTeacher = true,
 }: {
   classes: AdminClass[];
   // Server's "now", so the first render matches the server HTML
   generatedAt: number;
   weeksAhead: number;
+  // Where a card leads (+ "/<student key>"): the teacher's Classes page passes its own
+  basePath?: string;
+  // The "with <teacher>" line; off on the teacher's own page
+  showTeacher?: boolean;
 }) {
   const [query, setQuery] = React.useState("");
   const [course, setCourse] = React.useState("all");
@@ -130,7 +136,7 @@ export function ClassStudents({
     return (
       <Link
         key={s.key}
-        href={`/app/admin/classes/${s.key}`}
+        href={`${basePath}/${s.key}`}
         aria-label={`${s.name}: view class schedule`}
         className="adm-glass group flex flex-col rounded-2xl border-[1px] border-border bg-card p-[20px] transition-all hover:-translate-y-0.5 hover:border-primary/40"
       >
@@ -150,10 +156,12 @@ export function ClassStudents({
               <IconBadge icon={BookOpen} />
               <span className="truncate">{courses.join(", ")}</span>
             </p>
-            <p className="mt-[4px] flex min-w-0 items-center gap-[8px] text-[12.5px] leading-[19px] text-muted-foreground">
-              <IconBadge icon={User} />
-              <span className="truncate">with {teachers.join(", ")}</span>
-            </p>
+            {showTeacher && (
+              <p className="mt-[4px] flex min-w-0 items-center gap-[8px] text-[12.5px] leading-[19px] text-muted-foreground">
+                <IconBadge icon={User} />
+                <span className="truncate">with {teachers.join(", ")}</span>
+              </p>
+            )}
           </div>
         </div>
 

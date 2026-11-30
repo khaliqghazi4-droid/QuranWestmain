@@ -6,8 +6,17 @@ import {
   getAllVersesByChapter,
   getChapterAudio,
   verseAudioUrl,
+  plainTranslation,
+  TRANSLATION_NAME,
 } from "@/lib/quran-api";
 import { AudioPlayer } from "@/components/quran/audio-player";
+import {
+  ChapterPlayButton,
+  FollowChapterAudio,
+  OfferChapterAudio,
+  type ChapterTrack,
+} from "@/components/quran/quran-audio";
+import { RecitationProvider, VerseCard, VerseText } from "@/components/quran/recitation-sync";
 
 export async function SurahDetail({
   basePath,
@@ -30,11 +39,37 @@ export async function SurahDetail({
 
   if (!surah) notFound();
 
+  // The surah's recitation, for the dashboard's player (quran-audio.tsx),
+  // which keeps playing when the reader goes to another page
+  const track: ChapterTrack | null = chapterAudio
+    ? {
+        surahId: id,
+        name: surah.name_simple,
+        href: `${basePath}/${id}`,
+        url: chapterAudio.url,
+        timings: chapterAudio.timings,
+        // for the floating player to show the word being recited elsewhere
+        words: Object.fromEntries(
+          verses.map((v) => {
+            const list: string[] = [];
+            for (const w of v.words ?? []) {
+              if (w.char_type_name === "word" && w.text_qpc_hafs) list[w.position - 1] = w.text_qpc_hafs;
+            }
+            return [v.verse_number, list];
+          })
+        ),
+      }
+    : null;
+
   const prevId = id > 1 ? id - 1 : null;
   const nextId = id < 114 ? id + 1 : null;
 
   return (
+    // Follow-along: while audio plays, the verse being recited is centred and lit
+    <RecitationProvider>
     <div className="space-y-6">
+      {track && <OfferChapterAudio track={track} />}
+      <FollowChapterAudio surahId={id} />
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <Link
           href={basePath}
@@ -60,7 +95,7 @@ export async function SurahDetail({
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <div className="inline-flex items-center gap-2 rounded-full bg-primary-foreground/15 backdrop-blur-md border border-primary-foreground/20 px-3 py-1 text-[11px] font-semibold">
-                Chapter {surah.id} · {surah.verses_count} verses
+                Chapter {surah.id} · {surah.verses_count} verses · English: {TRANSLATION_NAME}
               </div>
               <h1 className="mt-3 text-4xl sm:text-5xl font-bold tracking-tight">
                 {surah.name_simple}
@@ -82,8 +117,8 @@ export async function SurahDetail({
           </div>
 
           <div className="mt-6 flex flex-wrap gap-2">
-            {chapterAudio ? (
-              <AudioPlayer src={chapterAudio} label="Play Audio" variant="primary" />
+            {track ? (
+              <ChapterPlayButton url={track.url} />
             ) : (
               <span className="inline-flex items-center gap-2 rounded-full bg-primary-foreground/10 px-5 py-2 text-sm font-semibold text-primary-foreground/70">
                 Audio unavailable
@@ -101,14 +136,10 @@ export async function SurahDetail({
 
       {surah.bismillah_pre && (
         <div className="rounded-2xl border border-border bg-card p-6 text-center">
-          <p
-            dir="rtl"
-            className="text-3xl text-primary"
-            style={{ fontFamily: "'Amiri', serif" }}
-          >
+          <p dir="rtl" className="quran-text text-[32px] leading-[2] text-primary">
             بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
           </p>
-          <p className="mt-2 text-sm text-muted-foreground italic">
+          <p className="quran-translation mt-2 text-[15px] leading-[24px] text-muted-foreground">
             In the name of Allah, the Most Gracious, the Most Merciful
           </p>
         </div>
@@ -116,9 +147,10 @@ export async function SurahDetail({
 
       <div className="space-y-4">
         {verses.map((v, i) => (
-          <div
+          <VerseCard
             key={v.id}
-            className="group rounded-2xl border border-border bg-card p-6 hover:border-primary/40 hover:shadow-md transition-all stagger-item"
+            verse={v.verse_number}
+            className="group rounded-2xl border border-border bg-card p-6 hover:border-primary/40 hover:shadow-md stagger-item"
             style={{ animationDelay: `${Math.min(i * 15, 600)}ms` }}
           >
             <div className="flex items-start justify-between gap-4 mb-4">
@@ -128,7 +160,7 @@ export async function SurahDetail({
               <div className="flex items-center gap-1 opacity-60 group-hover:opacity-100 transition-opacity">
                 {(() => {
                   const vAudio = verseAudioUrl(v.audio?.url);
-                  return vAudio ? <AudioPlayer src={vAudio} variant="ghost" /> : null;
+                  return vAudio ? <AudioPlayer src={vAudio} variant="ghost" verse={v.verse_number} /> : null;
                 })()}
                 <button className="grid h-8 w-8 place-items-center rounded-full hover:bg-muted">
                   <Bookmark className="h-3.5 w-3.5 text-muted-foreground" />
@@ -139,21 +171,25 @@ export async function SurahDetail({
               </div>
             </div>
 
-            <p
-              dir="rtl"
-              className="text-2xl sm:text-3xl leading-loose text-foreground"
-              style={{ fontFamily: "'Amiri', 'Scheherazade New', serif" }}
-            >
-              {v.text_uthmani}
-            </p>
+            {/* The Arabic in the Mushaf's Uthmanic Hafs script, ending in the
+                verse-end ornament with its number, as on quran.com */}
+            <VerseText
+              verse={v.verse_number}
+              // the QPC text ends in the verse number; VerseText adds its own mark
+              text={(v.text_qpc_hafs ?? v.text_uthmani).replace(/\s*[٠-٩]+\s*$/, "")}
+              words={v.words
+                ?.filter((w) => w.char_type_name === "word" && w.text_qpc_hafs)
+                .map((w) => ({ position: w.position, text: w.text_qpc_hafs! }))}
+              end={v.words?.find((w) => w.char_type_name === "end")?.text_qpc_hafs}
+              className="text-[27px] leading-[2.15] text-foreground sm:text-[33px]"
+            />
 
-            {v.translations?.[0]?.text && (
-              <p
-                className="mt-4 text-sm text-muted-foreground leading-relaxed border-t border-border pt-4"
-                dangerouslySetInnerHTML={{ __html: v.translations[0].text }}
-              />
+            {plainTranslation(v.translations?.[0]?.text) && (
+              <p className="quran-translation mt-[14px] text-[16px] leading-[27px] text-foreground sm:text-[18px] sm:leading-[30px]">
+                {plainTranslation(v.translations?.[0]?.text)}
+              </p>
             )}
-          </div>
+          </VerseCard>
         ))}
       </div>
 
@@ -167,6 +203,7 @@ export async function SurahDetail({
         <SurahPager basePath={basePath} prevId={prevId} nextId={nextId} />
       </div>
     </div>
+    </RecitationProvider>
   );
 }
 

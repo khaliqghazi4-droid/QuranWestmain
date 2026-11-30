@@ -48,8 +48,8 @@ export function HeaderSearch({ role }: { role: Role }) {
   const inputRef = React.useRef<HTMLInputElement>(null);
 
   const term = query.trim();
-  // Admin and student: the compact search pill on the right of the header
-  const isAdmin = role === "admin" || role === "student";
+  // Admin, student and teacher: the compact search pill on the right of the header
+  const isAdmin = role === "admin" || role === "student" || role === "teacher";
 
   const pages = React.useMemo<Suggestion[]>(() => {
     if (!term) return [];

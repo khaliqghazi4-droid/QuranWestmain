@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { AlertCircle } from "lucide-react";
 import { authOptions, isAdminSession } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
 import { ClassesBoard } from "../classes-board";
+import { findStudent } from "../find-student";
 import { loadUpcomingClasses } from "../load-classes";
 import { WEEKS_AHEAD } from "../shell";
 import { BackToClasses, StudentClassesShell } from "./shell";
@@ -26,22 +26,6 @@ export default function StudentClassesPage({ params }: { params: { student: stri
       </Suspense>
     </div>
   );
-}
-
-// Name, contact and photo: from the account, or from the trial request
-async function findStudent(studentKey: string) {
-  if (studentKey.startsWith("trial-")) {
-    const request = await prisma.enrollmentRequest.findUnique({
-      where: { id: studentKey.slice("trial-".length) },
-      select: { fullName: true, email: true, country: true },
-    });
-    return request && { name: request.fullName, email: request.email, country: request.country, image: null, trial: true };
-  }
-  const user = await prisma.user.findUnique({
-    where: { id: studentKey },
-    select: { name: true, email: true, country: true, image: true, role: true },
-  });
-  return user?.role === "STUDENT" ? { ...user, trial: false } : null;
 }
 
 async function StudentClassesData({ studentKey }: { studentKey: string }) {

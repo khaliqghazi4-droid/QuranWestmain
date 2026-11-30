@@ -13,9 +13,7 @@ import {
   Paperclip,
   Clock,
   Users,
-  X,
   Loader2,
-  AlertCircle,
   BookOpen,
   Eye,
   EyeOff,
@@ -24,6 +22,8 @@ import {
 } from "lucide-react";
 import { PdfUploader } from "@/components/pdf-uploader";
 import { PdfViewer } from "@/components/pdf-viewer";
+import { AdminModal, MODAL_FIELD, MODAL_LABEL, ModalError, ModalSubmit } from "@/components/admin/modal-frame";
+import { ConfirmDialog } from "@/components/admin/confirm-dialog";
 
 type Course = {
   id: string;
@@ -68,6 +68,9 @@ export function LessonsManager({
   const [editing, setEditing] = React.useState<Lesson | null>(null);
   const [deleting, setDeleting] = React.useState<string | null>(null);
   const [viewingPdf, setViewingPdf] = React.useState<{ url: string; title: string } | null>(null);
+  // The lesson waiting on the delete confirmation
+  const [deleteTarget, setDeleteTarget] = React.useState<Lesson | null>(null);
+  const [deleteError, setDeleteError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     setLessons(initialLessons);
@@ -75,26 +78,30 @@ export function LessonsManager({
 
   if (courses.length === 0) {
     return (
-      <div className="rounded-2xl border-2 border-dashed border-border bg-card/50 p-12 text-center">
-        <BookOpen className="mx-auto h-12 w-12 text-muted-foreground/50" />
-        <h3 className="mt-4 text-base font-bold">No courses assigned</h3>
-        <p className="mt-1 text-sm text-muted-foreground">
+      <div className="adm-glass rounded-2xl border-[1px] border-dashed border-border bg-card/50 p-[48px] text-center">
+        <div className="adm-icon mx-auto grid h-12 w-12 place-items-center rounded-lg bg-primary/10 text-primary">
+          <BookOpen className="h-6 w-6" />
+        </div>
+        <h3 className="mt-[12px] text-[15px] font-bold leading-[22px]">No courses assigned</h3>
+        <p className="mt-[4px] text-[13px] leading-[19px] text-muted-foreground">
           Admin needs to assign you a course before you can create lessons
         </p>
       </div>
     );
   }
 
-  async function handleDelete(id: string) {
-    if (!confirm("Delete this lesson? Student progress will be recalculated.")) return;
-    setDeleting(id);
-    const res = await fetch(`/api/lessons/${id}`, { method: "DELETE" });
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    setDeleteError(null);
+    setDeleting(deleteTarget.id);
+    const res = await fetch(`/api/lessons/${deleteTarget.id}`, { method: "DELETE" });
     setDeleting(null);
     if (res.ok) {
-      setLessons(lessons.filter((l) => l.id !== id));
+      setLessons(lessons.filter((l) => l.id !== deleteTarget.id));
+      setDeleteTarget(null);
       router.refresh();
     } else {
-      alert("Delete failed");
+      setDeleteError("Couldn't delete this lesson. Try again in a moment.");
     }
   }
 
@@ -121,30 +128,46 @@ export function LessonsManager({
     router.refresh();
   }
 
+  const activeCourse = courses.find((c) => c.id === activeCourseId);
+  const actionBtn =
+    "grid h-7 w-7 place-items-center rounded-full transition-colors hover:bg-primary/10 hover:text-primary";
+
+  // Admin look: the course tabs as a segmented bar beside Add Lesson, then
+  // one glass card with a row per lesson and the row actions in one pill.
+  // Sizes written out: Bootstrap's .text-sm/.text-xs have no line height.
   return (
-    <div className="space-y-6">
-      {/* Course tabs */}
-      <div className="flex flex-wrap items-center gap-2">
-        {courses.map((c) => {
-          const isActive = c.id === activeCourseId;
-          return (
-            <Link
-              key={c.id}
-              href={`/app/teacher/lessons?courseId=${c.id}`}
-              className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold transition-all ${
-                isActive
-                  ? "border-primary bg-primary/10 text-primary"
-                  : "border-border bg-card hover:bg-muted"
-              }`}
-            >
-              <BookOpen className="h-3.5 w-3.5" />
-              {c.name}
-              <span className="rounded-full bg-current/10 px-2 py-0.5 text-[10px] opacity-70">
-                {c.lessonCount}
-              </span>
-            </Link>
-          );
-        })}
+    <div className="space-y-5">
+      <div className="adm-glass flex flex-wrap items-center gap-[12px] rounded-2xl border-[1px] border-border bg-card p-[12px] sm:px-[16px]">
+        <nav
+          aria-label="Courses"
+          className="adm-seg flex flex-wrap gap-[2px] rounded-[20px] border-[1px] border-border bg-muted/60 p-[3px]"
+        >
+          {courses.map((c) => {
+            const isActive = c.id === activeCourseId;
+            return (
+              <Link
+                key={c.id}
+                href={`/app/teacher/lessons?courseId=${c.id}`}
+                aria-current={isActive ? "page" : undefined}
+                className={`inline-flex items-center gap-[8px] rounded-full px-[14px] py-[6px] text-[13px] font-semibold leading-[18px] transition-all ${
+                  isActive
+                    ? "adm-badge bg-gradient-to-r from-primary to-accent text-primary-foreground"
+                    : "text-muted-foreground hover:bg-card hover:text-foreground"
+                }`}
+              >
+                <BookOpen className="h-3.5 w-3.5" />
+                {c.name}
+                <span
+                  className={`adm-count rounded-full px-[7px] py-[1px] text-[11px] font-bold leading-[16px] ${
+                    isActive ? "bg-white/20" : "bg-foreground/[0.07]"
+                  }`}
+                >
+                  {c.lessonCount}
+                </span>
+              </Link>
+            );
+          })}
+        </nav>
         <div className="flex-1" />
         {activeCourseId && (
           <button
@@ -152,7 +175,7 @@ export function LessonsManager({
               setEditing(null);
               setModalOpen(true);
             }}
-            className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-primary to-accent px-4 py-2 text-sm font-semibold text-primary-foreground shadow-md"
+            className="inline-flex items-center gap-[8px] rounded-full bg-gradient-to-r from-primary to-accent px-[18px] py-[9px] text-[13.5px] font-semibold leading-[20px] text-primary-foreground shadow-md transition-shadow hover:shadow-lg"
           >
             <Plus className="h-4 w-4" /> Add Lesson
           </button>
@@ -160,46 +183,57 @@ export function LessonsManager({
       </div>
 
       {lessons.length === 0 ? (
-        <div className="rounded-2xl border-2 border-dashed border-border bg-card/50 p-12 text-center">
-          <FileText className="mx-auto h-12 w-12 text-muted-foreground/50" />
-          <h3 className="mt-4 text-base font-bold">No lessons yet</h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Click &quot;Add Lesson&quot; to create your first lesson
+        <div className="adm-glass rounded-2xl border-[1px] border-dashed border-border bg-card/50 p-[48px] text-center">
+          <div className="adm-icon mx-auto grid h-12 w-12 place-items-center rounded-lg bg-primary/10 text-primary">
+            <FileText className="h-6 w-6" />
+          </div>
+          <h3 className="mt-[12px] text-[15px] font-bold leading-[22px]">No lessons yet</h3>
+          <p className="mt-[4px] text-[13px] leading-[19px] text-muted-foreground">
+            Click &quot;Add Lesson&quot; to create the first lesson{activeCourse ? ` for ${activeCourse.name}` : ""}
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
-          {lessons.map((l, i) => (
-            <div
-              key={l.id}
-              className="group rounded-2xl border border-border bg-card p-5 hover:border-primary/40 hover:shadow-md transition-all stagger-item"
-              style={{ animationDelay: `${i * 40}ms` }}
-            >
-              <div className="flex items-start gap-4">
-                <div className="grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br from-primary/15 to-accent/15 text-primary shrink-0 font-bold">
+        <section className="adm-glass overflow-hidden rounded-2xl border-[1px] border-border bg-card">
+          <div className="px-[20px] py-[14px]">
+            <h2 className="text-[15px] font-bold leading-[20px]">{activeCourse?.name ?? "Lessons"}</h2>
+            <p className="text-[12px] leading-[16px] text-muted-foreground">
+              {lessons.length} {lessons.length === 1 ? "lesson" : "lessons"} ·{" "}
+              {lessons.filter((l) => l.isPublished).length} published
+            </p>
+          </div>
+          <ul className="adm-rows divide-y divide-border border-t border-border">
+            {lessons.map((l, i) => (
+              <li
+                key={l.id}
+                className="flex flex-wrap items-start gap-[14px] px-[16px] py-[16px] stagger-item sm:flex-nowrap sm:px-[20px]"
+                style={{ animationDelay: `${i * 40}ms` }}
+              >
+                <div className="adm-icon grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-primary/15 to-accent/15 text-[14px] font-bold leading-[20px] text-primary">
                   {l.order}
                 </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-base font-bold">{l.title}</h3>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-[8px]">
+                    <h3 className="text-[15px] font-bold leading-[21px]">{l.title}</h3>
                     {!l.isPublished && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[hsl(var(--gold)/0.15)] px-2 py-0.5 text-[10px] font-bold text-[hsl(var(--gold))]">
-                        <EyeOff className="h-2.5 w-2.5" /> Draft
+                      <span className="inline-flex items-center gap-[4px] rounded-full bg-amber-500/15 px-[8px] py-[1px] text-[10.5px] font-bold leading-[16px] text-amber-700">
+                        <EyeOff className="h-3 w-3" /> Draft
                       </span>
                     )}
                   </div>
                   {l.description && (
-                    <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{l.description}</p>
+                    <p className="mt-[2px] line-clamp-2 text-[12.5px] leading-[18px] text-muted-foreground">
+                      {l.description}
+                    </p>
                   )}
-                  <div className="flex items-center gap-3 mt-2 flex-wrap text-[11px] text-muted-foreground">
+                  <div className="mt-[8px] flex flex-wrap items-center gap-x-[14px] gap-y-[4px] text-[12px] leading-[17px] text-muted-foreground">
                     {l.videoUrl && (
-                      <span className="inline-flex items-center gap-1 text-primary">
-                        <Video className="h-3 w-3" /> Video
+                      <span className="inline-flex items-center gap-[5px] font-semibold text-primary">
+                        <Video className="h-3.5 w-3.5" /> Video
                       </span>
                     )}
                     {l.audioUrl && (
-                      <span className="inline-flex items-center gap-1 text-primary">
-                        <Music className="h-3 w-3" /> Audio
+                      <span className="inline-flex items-center gap-[5px] font-semibold text-primary">
+                        <Music className="h-3.5 w-3.5" /> Audio
                       </span>
                     )}
                     {l.fileUrl && (
@@ -209,81 +243,96 @@ export function LessonsManager({
                           e.preventDefault();
                           setViewingPdf({ url: l.fileUrl!, title: l.title });
                         }}
-                        className="inline-flex items-center gap-1 text-primary hover:underline"
+                        className="inline-flex items-center gap-[5px] font-semibold text-primary hover:underline"
                         title="View PDF in app"
                       >
-                        <Paperclip className="h-3 w-3" /> View PDF
+                        <Paperclip className="h-3.5 w-3.5" /> View PDF
                       </button>
                     )}
                     {l.duration && (
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="h-3 w-3" /> {l.duration}m
+                      <span className="inline-flex items-center gap-[5px]">
+                        <Clock className="h-3.5 w-3.5" /> {l.duration} min
                       </span>
                     )}
-                    <span className="inline-flex items-center gap-1">
-                      <Users className="h-3 w-3" /> {l.completionsCount} completed
+                    <span className="inline-flex items-center gap-[5px]">
+                      <Users className="h-3.5 w-3.5" /> {l.completionsCount} completed
                     </span>
                   </div>
                   {l.assignedTo.length > 0 ? (
-                    <div className="mt-1.5 flex items-center gap-1 flex-wrap">
-                      <span className="text-[10px] uppercase font-semibold text-muted-foreground">
-                        Assigned:
+                    <div className="mt-[8px] flex flex-wrap items-center gap-[6px]">
+                      <span className="text-[10.5px] font-bold uppercase leading-[16px] tracking-[0.08em] text-muted-foreground">
+                        Assigned
                       </span>
                       {l.assignedTo.map((s) => (
                         <span
                           key={s.id}
-                          className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary"
+                          className="adm-chip rounded-full bg-primary/10 px-[9px] py-[2px] text-[11.5px] font-semibold leading-[16px] text-primary"
                         >
                           {s.name}
                         </span>
                       ))}
                     </div>
                   ) : (
-                    <p className="mt-1.5 text-[10px] text-destructive italic">
-                      <AlertTriangle className="mr-1 inline h-3 w-3 align-[-2px]" aria-hidden="true" />
-                      Not assigned to any student — no one sees this lesson
+                    <p className="mt-[8px] flex items-start gap-[5px] text-[11.5px] font-semibold leading-[16px] text-rose-600">
+                      <AlertTriangle className="mt-[1px] h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      Not assigned to any student, so no one sees this lesson
                     </p>
                   )}
                 </div>
-                <div className="flex items-center gap-1">
+                {/* phones: the actions get their own line under the lesson, lined up with its text */}
+                <div className="flex w-full pl-[54px] sm:w-auto sm:pl-0">
+                <div className="inline-flex shrink-0 items-center gap-[2px] rounded-full border-[1px] border-border bg-background/70 p-[3px] text-muted-foreground">
                   <button
                     onClick={() => togglePublish(l)}
-                    className="grid h-8 w-8 place-items-center rounded-full hover:bg-muted"
-                    title={l.isPublished ? "Unpublish" : "Publish"}
+                    className={actionBtn}
+                    title={l.isPublished ? "Published: click to hide from students" : "Draft: click to publish"}
+                    aria-label={l.isPublished ? "Unpublish" : "Publish"}
                   >
-                    {l.isPublished ? (
-                      <Eye className="h-3.5 w-3.5 text-emerald-600" />
-                    ) : (
-                      <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />
-                    )}
+                    {l.isPublished ? <Eye className="h-3.5 w-3.5 text-emerald-600" /> : <EyeOff className="h-3.5 w-3.5" />}
                   </button>
                   <button
                     onClick={() => {
                       setEditing(l);
                       setModalOpen(true);
                     }}
-                    className="grid h-8 w-8 place-items-center rounded-full hover:bg-muted"
+                    className={actionBtn}
                     title="Edit"
+                    aria-label="Edit lesson"
                   >
-                    <Edit2 className="h-3.5 w-3.5 text-muted-foreground" />
+                    <Edit2 className="h-3.5 w-3.5" />
                   </button>
+                  <span aria-hidden="true" className="mx-[3px] h-4 w-px bg-border" />
                   <button
-                    onClick={() => handleDelete(l.id)}
+                    onClick={() => {
+                      setDeleteError(null);
+                      setDeleteTarget(l);
+                    }}
                     disabled={deleting === l.id}
-                    className="grid h-8 w-8 place-items-center rounded-full hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+                    className="grid h-7 w-7 place-items-center rounded-full transition-colors hover:bg-rose-500/10 hover:text-rose-600 disabled:opacity-50"
                     title="Delete"
+                    aria-label="Delete lesson"
                   >
-                    {deleting === l.id ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Trash2 className="h-3.5 w-3.5" />
-                    )}
+                    {deleting === l.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                   </button>
                 </div>
-              </div>
-            </div>
-          ))}
-        </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {deleteTarget && (
+        <ConfirmDialog
+          title="Delete this lesson?"
+          busy={deleting === deleteTarget.id}
+          error={deleteError}
+          onConfirm={confirmDelete}
+          onCancel={() => setDeleteTarget(null)}
+        >
+          <span className="font-semibold text-foreground">{deleteTarget.title}</span> will be removed for every
+          student it is assigned to, and their progress will be recalculated.
+        </ConfirmDialog>
       )}
 
       {modalOpen && activeCourseId && (
@@ -410,169 +459,169 @@ function LessonModal({
     });
   }
 
+  const allPicked = enrolledStudents.length > 0 && studentIds.size === enrolledStudents.length;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-foreground/40 backdrop-blur-sm animate-fade-in">
-      <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border border-border bg-card shadow-2xl">
-        <div className="flex items-center justify-between p-6 border-b border-border sticky top-0 bg-card z-10">
-          <h2 className="text-lg font-bold">{lesson ? "Edit Lesson" : "Create New Lesson"}</h2>
-          <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full hover:bg-muted">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+    <AdminModal
+      icon={lesson ? Edit2 : FileText}
+      title={lesson ? "Edit Lesson" : "Create New Lesson"}
+      sub="Only the students you pick will see it in their panel"
+      onClose={onClose}
+      onSubmit={handleSubmit}
+      closeOnBackdrop={false}
+      maxWidth="max-w-[640px]"
+      footer={
+        <ModalSubmit busy={loading} icon={CheckCircle2}>
+          {lesson ? "Save Changes" : "Create Lesson"}
+        </ModalSubmit>
+      }
+    >
+      {error && <ModalError>{error}</ModalError>}
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          {error && (
-            <div className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
-              <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" /> {error}
-            </div>
-          )}
-
-          <div>
-            <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Title *</label>
-            <input
-              required
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Lesson 1 - Introduction to Tajweed"
-              className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-            />
-          </div>
-
-          {/* Assign to students (required) */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-semibold text-muted-foreground">
-                Assign to students * ({studentIds.size}/{enrolledStudents.length})
-              </label>
-              {enrolledStudents.length > 0 && (
-                <button
-                  type="button"
-                  onClick={toggleAll}
-                  className="text-[11px] font-semibold text-primary hover:text-accent"
-                >
-                  {studentIds.size === enrolledStudents.length ? "Clear all" : "Select all"}
-                </button>
-              )}
-            </div>
-            {enrolledStudents.length === 0 ? (
-              <p className="rounded-xl border border-[hsl(var(--gold))]/30 bg-[hsl(var(--gold)/0.08)] p-3 text-xs">
-                No students enrolled in this course yet. Lessons need at least one student to assign to.
-              </p>
-            ) : (
-              <div className="rounded-xl border border-border bg-background p-2 max-h-44 overflow-y-auto space-y-1">
-                {enrolledStudents.map((s) => {
-                  const checked = studentIds.has(s.id);
-                  return (
-                    <label
-                      key={s.id}
-                      className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 cursor-pointer transition-colors ${
-                        checked ? "bg-primary/10" : "hover:bg-muted/50"
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleStudent(s.id)}
-                        className="rounded border-border"
-                      />
-                      <span className="text-sm font-semibold flex-1">{s.name}</span>
-                      <span className="text-[10px] text-muted-foreground truncate">{s.email}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            )}
-            <p className="text-[10px] text-muted-foreground mt-1">
-              Only selected students will see this lesson in their panel.
-            </p>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Short Description</label>
-            <input
-              value={description ?? ""}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="One-line summary for the lesson card"
-              className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Lesson Content (text)</label>
-            <textarea
-              value={content ?? ""}
-              onChange={(e) => setContent(e.target.value)}
-              rows={5}
-              placeholder="Notes, instructions, references..."
-              className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 resize-none"
-            />
-          </div>
-
-          <div className="grid sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-muted-foreground mb-1.5 inline-flex items-center gap-1">
-                <Video className="h-3 w-3" /> Video URL (YouTube/Vimeo)
-              </label>
-              <input
-                type="url"
-                value={videoUrl ?? ""}
-                onChange={(e) => setVideoUrl(e.target.value)}
-                placeholder="https://youtube.com/watch?v=..."
-                className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-muted-foreground mb-1.5 inline-flex items-center gap-1">
-                <Music className="h-3 w-3" /> Audio URL
-              </label>
-              <input
-                type="url"
-                value={audioUrl ?? ""}
-                onChange={(e) => setAudioUrl(e.target.value)}
-                placeholder="https://..."
-                className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-muted-foreground mb-1.5 inline-flex items-center gap-1">
-              <Paperclip className="h-3 w-3" /> Attached PDF
-            </label>
-            <PdfUploader value={fileUrl ?? ""} onChange={setFileUrl} folder="lessons" />
-          </div>
-
-          <div className="grid sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-muted-foreground mb-1.5 inline-flex items-center gap-1">
-                <Clock className="h-3 w-3" /> Estimated Duration (min)
-              </label>
-              <input
-                type="number"
-                min={1}
-                value={duration}
-                onChange={(e) => setDuration(e.target.value ? Number(e.target.value) : "")}
-                placeholder="15"
-                className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-              />
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={onClose} className="rounded-full border border-border px-5 py-2 text-sm font-semibold hover:bg-muted">
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-primary to-accent px-6 py-2 text-sm font-semibold text-primary-foreground shadow-md disabled:opacity-60"
-            >
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-              {lesson ? "Save Changes" : "Create Lesson"}
-            </button>
-          </div>
-        </form>
+      <div>
+        <label htmlFor="lesson-title" className={MODAL_LABEL}>
+          Title *
+        </label>
+        <input
+          id="lesson-title"
+          required
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="e.g. Lesson 1 - Introduction to Tajweed"
+          className={MODAL_FIELD}
+        />
       </div>
-    </div>
+
+      {/* Assign to students (required) */}
+      <div>
+        <div className="mb-[6px] flex items-center justify-between gap-[8px]">
+          <span className="text-[12.5px] font-semibold leading-[18px] text-muted-foreground">
+            Assign to students *{" "}
+            <span className="font-bold text-foreground">
+              ({studentIds.size}/{enrolledStudents.length})
+            </span>
+          </span>
+          {enrolledStudents.length > 0 && (
+            <button
+              type="button"
+              onClick={toggleAll}
+              className="adm-badge rounded-full px-[10px] py-[3px] text-[11.5px] font-semibold leading-[16px] text-primary transition-[filter,box-shadow]"
+            >
+              {allPicked ? "Clear all" : "Select all"}
+            </button>
+          )}
+        </div>
+        {enrolledStudents.length === 0 ? (
+          <p className="rounded-xl border-[1px] border-amber-500/30 bg-amber-500/10 p-[12px] text-[12.5px] leading-[18px] text-amber-700">
+            No students enrolled in this course yet. Lessons need at least one student to assign to.
+          </p>
+        ) : (
+          <div className="max-h-44 space-y-[4px] overflow-y-auto rounded-xl border-[1px] border-border bg-background p-[6px]">
+            {enrolledStudents.map((s) => {
+              const checked = studentIds.has(s.id);
+              return (
+                <label
+                  key={s.id}
+                  className={`flex cursor-pointer items-center gap-[10px] rounded-lg px-[10px] py-[8px] transition-colors ${
+                    checked ? "bg-primary/10" : "hover:bg-muted/60"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleStudent(s.id)}
+                    className="h-4 w-4 shrink-0 cursor-pointer accent-[hsl(var(--primary))]"
+                  />
+                  <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold leading-[20px]">{s.name}</span>
+                  <span className="hidden truncate text-[11.5px] leading-[16px] text-muted-foreground sm:block">
+                    {s.email}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <div>
+        <label htmlFor="lesson-description" className={MODAL_LABEL}>
+          Short description
+        </label>
+        <input
+          id="lesson-description"
+          value={description ?? ""}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="One-line summary for the lesson card"
+          className={MODAL_FIELD}
+        />
+      </div>
+
+      <div>
+        <label htmlFor="lesson-content" className={MODAL_LABEL}>
+          Lesson content (text)
+        </label>
+        <textarea
+          id="lesson-content"
+          value={content ?? ""}
+          onChange={(e) => setContent(e.target.value)}
+          rows={5}
+          placeholder="Notes, instructions, references..."
+          className={`${MODAL_FIELD} resize-none`}
+        />
+      </div>
+
+      <div className="grid gap-[16px] sm:grid-cols-2">
+        <div>
+          <label htmlFor="lesson-video" className={`${MODAL_LABEL} inline-flex items-center gap-[6px]`}>
+            <Video className="h-3.5 w-3.5" /> Video URL (YouTube/Vimeo)
+          </label>
+          <input
+            id="lesson-video"
+            type="url"
+            value={videoUrl ?? ""}
+            onChange={(e) => setVideoUrl(e.target.value)}
+            placeholder="https://youtube.com/watch?v=..."
+            className={MODAL_FIELD}
+          />
+        </div>
+        <div>
+          <label htmlFor="lesson-audio" className={`${MODAL_LABEL} inline-flex items-center gap-[6px]`}>
+            <Music className="h-3.5 w-3.5" /> Audio URL
+          </label>
+          <input
+            id="lesson-audio"
+            type="url"
+            value={audioUrl ?? ""}
+            onChange={(e) => setAudioUrl(e.target.value)}
+            placeholder="https://..."
+            className={MODAL_FIELD}
+          />
+        </div>
+      </div>
+
+      <div>
+        <span className={`${MODAL_LABEL} inline-flex items-center gap-[6px]`}>
+          <Paperclip className="h-3.5 w-3.5" /> Attached PDF
+        </span>
+        <PdfUploader value={fileUrl ?? ""} onChange={setFileUrl} folder="lessons" />
+      </div>
+
+      <div className="grid gap-[16px] sm:grid-cols-2">
+        <div>
+          <label htmlFor="lesson-duration" className={`${MODAL_LABEL} inline-flex items-center gap-[6px]`}>
+            <Clock className="h-3.5 w-3.5" /> Estimated duration (min)
+          </label>
+          <input
+            id="lesson-duration"
+            type="number"
+            min={1}
+            value={duration}
+            onChange={(e) => setDuration(e.target.value ? Number(e.target.value) : "")}
+            placeholder="15"
+            className={MODAL_FIELD}
+          />
+        </div>
+      </div>
+    </AdminModal>
   );
 }

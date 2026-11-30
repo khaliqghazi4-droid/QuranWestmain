@@ -39,17 +39,18 @@ export default async function TeacherAttendancePage({
     include: {
       enrollment: {
         include: {
-          student: { select: { id: true, name: true } },
+          student: { select: { id: true, name: true, image: true } },
           course: { select: { id: true, name: true } },
         },
       },
     },
   });
-  const studentMap = new Map<string, { id: string; name: string }>();
+  const studentMap = new Map<string, { id: string; name: string; image: string | null }>();
   for (const b of allBookings) {
     studentMap.set(b.enrollment.student.id, {
       id: b.enrollment.student.id,
       name: b.enrollment.student.name,
+      image: b.enrollment.student.image,
     });
   }
   const allStudents = Array.from(studentMap.values()).sort((a, b) =>
@@ -92,6 +93,7 @@ export default async function TeacherAttendancePage({
           students={allStudents}
           selectedStudentId={studentId}
           studentName={studentMap.get(studentId)!.name}
+          studentImage={studentMap.get(studentId)!.image}
           rows={historyRows}
         />
       </div>
@@ -111,7 +113,7 @@ export default async function TeacherAttendancePage({
     include: {
       enrollment: {
         include: {
-          student: { select: { id: true, name: true } },
+          student: { select: { id: true, name: true, image: true } },
           course: { select: { id: true, name: true } },
         },
       },
@@ -124,6 +126,7 @@ export default async function TeacherAttendancePage({
     bookingSlotId: b.id,
     studentId: b.enrollment.student.id,
     studentName: b.enrollment.student.name,
+    studentImage: b.enrollment.student.image,
     courseName: b.enrollment.course.name,
     startTime: b.startTime,
     status: b.attendance[0]?.status ?? null,

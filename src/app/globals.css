@@ -1676,3 +1676,54 @@ html.dark * {
     padding: 1rem;
   }
 }
+
+@font-face {
+  font-family: "UthmanicHafs";
+  src: url("/fonts/uthmanic-hafs.woff2") format("woff2");
+  font-display: swap;
+}
+
+.quran-text,
+.quran-text *,
+.admin-brand .quran-text,
+.admin-brand .quran-text * {
+  font-family: "UthmanicHafs", var(--font-amiri, "Amiri"), "Traditional Arabic", serif !important;
+}
+
+.quran-translation,
+.admin-brand .quran-translation {
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif !important;
+}
+
+.vol-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, #19140b var(--vol, 100%), rgb(25 20 11 / 0.22) var(--vol, 100%));
+}
+.vol-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, #19140b var(--vol, 100%), rgb(25 20 11 / 0.22) var(--vol, 100%));
+}
+.vol-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 999px;
+  background: #19140b;
+  border: 2px solid #f1d48a;
+}
+.vol-range::-moz-range-thumb {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #19140b;
+  border: 2px solid #f1d48a;
+}
+.vol-range:focus-visible {
+  outline: 2px solid #19140b;
+  outline-offset: 2px;
+  border-radius: 999px;
+}

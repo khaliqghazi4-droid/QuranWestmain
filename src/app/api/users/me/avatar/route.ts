@@ -55,6 +55,8 @@ export async function POST(req: Request) {
 
     revalidatePath("/app/admin/settings");
     revalidatePath("/app/student/profile");
+    // the teacher pages read the profile through a 5-minute cache
+    revalidatePath("/app/teacher", "layout");
     return NextResponse.json({ image: blob.url }, { status: 201 });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Upload failed";
@@ -74,6 +76,8 @@ export async function DELETE() {
 
     revalidatePath("/app/admin/settings");
     revalidatePath("/app/student/profile");
+    // the teacher pages read the profile through a 5-minute cache
+    revalidatePath("/app/teacher", "layout");
     return NextResponse.json({ image: null });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Remove failed";

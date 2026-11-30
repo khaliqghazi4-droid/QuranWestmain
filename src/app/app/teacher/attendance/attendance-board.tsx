@@ -12,16 +12,20 @@ import {
   Loader2,
   Trash2,
   ClipboardCheck,
+  CircleDashed,
   Download,
 } from "lucide-react";
 import { Avatar } from "@/components/avatar";
+import { FilterSelect, type FilterOption } from "@/components/admin/filter-select";
 import { formatSlotRange } from "@/lib/shifts";
 import { downloadCsv } from "@/lib/csv";
+import { AttendanceStats } from "./attendance-stats";
 
 export type AttendanceRow = {
   bookingSlotId: string;
   studentId: string;
   studentName: string;
+  studentImage: string | null;
   courseName: string;
   startTime: string;
   status: "PRESENT" | "ABSENT" | "LATE" | null;
@@ -29,6 +33,16 @@ export type AttendanceRow = {
 
 type StudentRef = { id: string; name: string };
 
+// Round icon buttons and pills of the admin toolbars. Sizes written out:
+// Bootstrap's .text-sm/.text-xs have no line height.
+const roundBtn =
+  "adm-tile grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full border-[1px] border-border bg-background text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary";
+const pillBtn =
+  "adm-badge inline-flex items-center gap-[6px] rounded-full px-[14px] py-[8px] text-[13px] font-semibold leading-[20px] text-primary transition-[filter,box-shadow] disabled:pointer-events-none disabled:opacity-50";
+
+// The teacher's daily attendance: a toolbar (day, date picker, a student's
+// history, CSV), the day's counts as one strip, then a row per class with
+// Present / Late / Absent. Admin look: glass cards, navy pills, gradient icons.
 export function AttendanceBoard({
   date,
   rows,
@@ -41,7 +55,7 @@ export function AttendanceBoard({
   const router = useRouter();
 
   function changeDate(next: string) {
-    router.push(`/app/teacher/attendance?date=${next}`);
+    if (next) router.push(`/app/teacher/attendance?date=${next}`);
   }
   function shiftDate(days: number) {
     const d = new Date(`${date}T00:00:00.000Z`);
@@ -74,107 +88,85 @@ export function AttendanceBoard({
   const late = rows.filter((r) => r.status === "LATE").length;
   const unmarked = rows.filter((r) => !r.status).length;
 
+  const studentOptions: FilterOption<string>[] = [
+    { value: "", label: students.length === 0 ? "No students yet" : "Student history" },
+    ...students.map((s) => ({ value: s.id, label: s.name })),
+  ];
+
   return (
-    <div className="space-y-4">
-      {/* Date navigator + student filter */}
-      <div className="rounded-2xl border border-border bg-card p-4 flex flex-wrap items-center gap-3">
-        <button
-          onClick={() => shiftDate(-1)}
-          className="grid h-10 w-10 place-items-center rounded-full border border-border hover:bg-muted"
-        >
-          <ChevronLeft className="h-4 w-4" />
-        </button>
-        <div className="flex items-center gap-2 flex-1 min-w-[180px]">
-          <CalendarDays className="h-4 w-4 text-primary" />
-          <div>
-            <p className="text-sm font-bold">{dateLabel}</p>
-            <p className="text-[11px] text-muted-foreground">PKT calendar day</p>
+    <div className="space-y-5">
+      {/* relative z-[5]: the student menu opens over the cards below */}
+      <div className="adm-glass relative z-[5] flex flex-wrap items-center gap-[10px] rounded-2xl border-[1px] border-border bg-card px-[16px] py-[14px] sm:px-[20px]">
+        <div className="flex min-w-0 flex-1 items-center gap-[10px]">
+          <span className="adm-icon grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+            <CalendarDays className="h-[18px] w-[18px]" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="truncate text-[15px] font-bold leading-[20px]">{dateLabel}</h2>
+            <p className="text-[12px] leading-[16px] text-muted-foreground">
+              {rows.length} {rows.length === 1 ? "class" : "classes"} · PKT calendar day
+            </p>
           </div>
         </div>
-        <input
-          type="date"
-          value={date}
-          onChange={(e) => changeDate(e.target.value)}
-          className="rounded-full border border-border bg-background px-3 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-        />
-        <button
-          onClick={() => shiftDate(1)}
-          className="grid h-10 w-10 place-items-center rounded-full border border-border hover:bg-muted"
-        >
-          <ChevronRight className="h-4 w-4" />
-        </button>
-        <div className="h-8 w-px bg-border mx-1 hidden sm:block" />
-        <select
-          value=""
-          onChange={(e) => pickStudent(e.target.value)}
-          disabled={students.length === 0}
-          className="rounded-full border border-border bg-background px-3 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-60 min-w-[180px]"
-          title="View a student's full attendance history"
-        >
-          <option value="">
-            {students.length === 0 ? "No students yet" : "Filter by student…"}
-          </option>
-          {students.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-        <button
-          onClick={exportCsv}
-          disabled={rows.length === 0}
-          title="Download today's marks as CSV"
-          className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-sm font-semibold hover:bg-muted disabled:opacity-60"
-        >
-          <Download className="h-3.5 w-3.5" /> Export CSV
-        </button>
+
+        <div className="flex flex-wrap items-center gap-[8px]">
+          <button onClick={() => shiftDate(-1)} className={roundBtn} aria-label="Previous day" title="Previous day">
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => changeDate(e.target.value)}
+            aria-label="Pick a day"
+            className="adm-field h-[38px] rounded-full border-[1px] border-border bg-background px-[14px] text-[13px] leading-[20px] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+          />
+          <button onClick={() => shiftDate(1)} className={roundBtn} aria-label="Next day" title="Next day">
+            <ChevronRight className="h-4 w-4" />
+          </button>
+          {students.length > 0 && (
+            <FilterSelect label="Student" value="" onChange={pickStudent} options={studentOptions} />
+          )}
+          <button
+            onClick={exportCsv}
+            disabled={rows.length === 0}
+            title="Download this day's marks as CSV"
+            className={pillBtn}
+          >
+            <Download className="h-3.5 w-3.5" /> Export CSV
+          </button>
+        </div>
       </div>
 
-      {/* Summary */}
       {rows.length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <SummaryCard label="Present" value={present} className="bg-emerald-500/10 text-emerald-700" />
-          <SummaryCard label="Late" value={late} className="bg-[hsl(var(--gold)/0.1)] text-[hsl(var(--gold))]" />
-          <SummaryCard label="Absent" value={absent} className="bg-destructive/10 text-destructive" />
-          <SummaryCard label="Unmarked" value={unmarked} className="bg-muted text-muted-foreground" />
-        </div>
+        <AttendanceStats
+          items={[
+            { label: "Present", value: present, icon: CheckCircle2, tone: "present" },
+            { label: "Late", value: late, icon: Clock, tone: "late" },
+            { label: "Absent", value: absent, icon: XCircle, tone: "absent" },
+            { label: "Unmarked", value: unmarked, icon: CircleDashed },
+          ]}
+        />
       )}
 
-      {/* Class rows */}
       {rows.length === 0 ? (
-        <div className="rounded-2xl border-2 border-dashed border-border bg-card/50 p-12 text-center">
-          <ClipboardCheck className="mx-auto h-12 w-12 text-muted-foreground/50" />
-          <p className="mt-4 text-sm font-semibold">No classes on this day</p>
-          <p className="mt-1 text-xs text-muted-foreground">
+        <div className="adm-glass rounded-2xl border-[1px] border-dashed border-border bg-card/50 p-[48px] text-center">
+          <div className="adm-icon mx-auto grid h-12 w-12 place-items-center rounded-lg bg-primary/10 text-primary">
+            <ClipboardCheck className="h-6 w-6" />
+          </div>
+          <p className="mt-[12px] text-[14px] font-semibold leading-[20px]">No classes on this day</p>
+          <p className="mt-[4px] text-[12.5px] leading-[18px] text-muted-foreground">
             You have no booked classes scheduled for {dateLabel}.
           </p>
         </div>
       ) : (
-        <div className="rounded-2xl border border-border bg-card overflow-hidden">
-          <div className="divide-y divide-border">
+        <section className="adm-glass overflow-hidden rounded-2xl border-[1px] border-border bg-card">
+          <ul className="adm-rows divide-y divide-border">
             {rows.map((r) => (
               <Row key={r.bookingSlotId} row={r} date={date} />
             ))}
-          </div>
-        </div>
+          </ul>
+        </section>
       )}
-    </div>
-  );
-}
-
-function SummaryCard({
-  label,
-  value,
-  className,
-}: {
-  label: string;
-  value: number;
-  className: string;
-}) {
-  return (
-    <div className={`rounded-xl px-3 py-2 text-center ${className}`}>
-      <p className="text-2xl font-bold leading-tight">{value}</p>
-      <p className="text-[10px] uppercase font-semibold tracking-wide">{label}</p>
     </div>
   );
 }
@@ -204,10 +196,9 @@ function Row({ row, date }: { row: AttendanceRow; date: string }) {
   async function clear() {
     setError(null);
     setBusy("clear");
-    const res = await fetch(
-      `/api/booking-attendance?bookingSlotId=${row.bookingSlotId}&date=${date}`,
-      { method: "DELETE" }
-    );
+    const res = await fetch(`/api/booking-attendance?bookingSlotId=${row.bookingSlotId}&date=${date}`, {
+      method: "DELETE",
+    });
     setBusy(null);
     if (!res.ok) {
       const d = await res.json().catch(() => ({}));
@@ -218,16 +209,16 @@ function Row({ row, date }: { row: AttendanceRow; date: string }) {
   }
 
   return (
-    <div className="p-4 flex items-center gap-3 flex-wrap">
-      <Avatar name={row.studentName} size={40} style="micah" />
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-semibold truncate">{row.studentName}</p>
-        <p className="text-[11px] text-muted-foreground">
+    <li className="flex flex-wrap items-center gap-[12px] px-[16px] py-[14px] sm:px-[20px]">
+      <Avatar name={row.studentName} src={row.studentImage} size={40} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[14px] font-semibold leading-[20px]">{row.studentName}</p>
+        <p className="text-[12px] leading-[17px] text-muted-foreground">
           {formatSlotRange(row.startTime)} PKT · {row.courseName}
         </p>
-        {error && <p className="text-[11px] text-destructive mt-0.5">{error}</p>}
+        {error && <p className="mt-[2px] text-[11px] text-destructive">{error}</p>}
       </div>
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-[6px]">
         <MarkBtn
           label="Present"
           icon={CheckCircle2}
@@ -240,7 +231,7 @@ function Row({ row, date }: { row: AttendanceRow; date: string }) {
           label="Late"
           icon={Clock}
           active={row.status === "LATE"}
-          activeClass="bg-[hsl(var(--gold))] text-[hsl(220_32%_10%)] border-[hsl(var(--gold))]"
+          activeClass="bg-amber-500 text-white border-amber-500"
           onClick={() => mark("LATE")}
           busy={busy === "LATE"}
         />
@@ -248,7 +239,7 @@ function Row({ row, date }: { row: AttendanceRow; date: string }) {
           label="Absent"
           icon={XCircle}
           active={row.status === "ABSENT"}
-          activeClass="bg-destructive text-white border-destructive"
+          activeClass="bg-rose-500 text-white border-rose-500"
           onClick={() => mark("ABSENT")}
           busy={busy === "ABSENT"}
         />
@@ -257,17 +248,14 @@ function Row({ row, date }: { row: AttendanceRow; date: string }) {
             onClick={clear}
             disabled={busy === "clear"}
             title="Clear mark"
-            className="grid h-8 w-8 place-items-center rounded-full hover:bg-muted disabled:opacity-50"
+            aria-label="Clear mark"
+            className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-rose-500/10 hover:text-rose-600 disabled:opacity-50"
           >
-            {busy === "clear" ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Trash2 className="h-3.5 w-3.5 text-muted-foreground" />
-            )}
+            {busy === "clear" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
           </button>
         )}
       </div>
-    </div>
+    </li>
   );
 }
 
@@ -290,11 +278,14 @@ function MarkBtn({
     <button
       onClick={onClick}
       disabled={busy}
-      className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[11px] font-bold transition-all disabled:opacity-60 ${
-        active ? activeClass : "border-border bg-background text-muted-foreground hover:bg-muted"
+      aria-pressed={active}
+      className={`inline-flex items-center gap-[5px] rounded-full border-[1px] px-[12px] py-[6px] text-[12px] font-bold leading-[16px] transition-all disabled:opacity-60 ${
+        active
+          ? `${activeClass} shadow-sm`
+          : "adm-tile border-border bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground"
       }`}
     >
-      {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Icon className="h-3 w-3" />}
+      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Icon className="h-3.5 w-3.5" />}
       {label}
     </button>
   );

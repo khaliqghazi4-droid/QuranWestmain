@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import * as React from "react";
 import { PageHeader } from "@/components/dashboard/page-header";
 import {
   Clock,
@@ -62,169 +63,210 @@ export default async function TeacherMyWorkdayPage() {
     signOutAt: todayRecord?.signOutAt?.toISOString() ?? null,
   };
 
+  const todayLabel = today.toLocaleDateString("en-US", {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+
+  // Today's four figures, shown as one strip like the admin's stat strips
+  const todayStats: {
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    value: string;
+    sub: string;
+    tone?: "late" | "overtime";
+  }[] = [
+    {
+      label: "Check In",
+      icon: LogIn,
+      value: todayRecord ? `${fmtPKT(todayRecord.signInAt)} PKT` : "—",
+      sub: todayRecord ? `${fmtUK(todayRecord.signInAt)} UK` : "Not signed in yet",
+    },
+    {
+      label: "Check Out",
+      icon: LogOut,
+      value: todayRecord?.signOutAt ? `${fmtPKT(todayRecord.signOutAt)} PKT` : "—",
+      sub: todayRecord?.signOutAt ? `${fmtUK(todayRecord.signOutAt)} UK` : todayRecord ? "Still working" : "—",
+    },
+    {
+      label: "Late",
+      icon: AlertTriangle,
+      value: fmtMinutes(todayMetrics.lateMin),
+      sub: !todayRecord ? "—" : todayMetrics.lateMin > 0 ? "After the shift start" : "On time",
+      tone: todayMetrics.lateMin > 0 ? "late" : undefined,
+    },
+    {
+      label: "Overtime",
+      icon: TrendingUp,
+      value: fmtMinutes(todayMetrics.overtimeMin),
+      sub: "Past the shift end",
+      tone: todayMetrics.overtimeMin > 0 ? "overtime" : undefined,
+    },
+  ];
+
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="My Workday"
-        description={`Office hours: ${shiftLabel(shift)}`}
-      />
+      <PageHeader title="My Workday" description={`Office hours: ${shiftLabel(shift)}`} />
 
-      {/* Today's card */}
-      <div className="rounded-2xl border border-border bg-card p-6">
-        <h2 className="text-base font-bold inline-flex items-center gap-2 mb-4">
-          <Clock className="h-4 w-4 text-primary" />
-          Today —{" "}
-          {today.toLocaleDateString("en-US", {
-            timeZone: "UTC",
-            day: "numeric",
-            month: "long",
-            year: "numeric",
-          })}
-        </h2>
+      {/* Sign in / out first, as on the dashboard */}
+      <TeacherWorkdayCard initial={workdayInitial} />
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <MetricCard
-            label="Check In"
-            icon={LogIn}
-            tone={todayRecord ? "primary" : "muted"}
-            primary={fmtPKT(todayRecord?.signInAt ?? null)}
-            primarySub="PKT"
-            secondary={todayRecord ? fmtUK(todayRecord.signInAt) : "—"}
-            secondarySub="UK"
-          />
-          <MetricCard
-            label="Check Out"
-            icon={LogOut}
-            tone={todayRecord?.signOutAt ? "primary" : "muted"}
-            primary={fmtPKT(todayRecord?.signOutAt ?? null)}
-            primarySub="PKT"
-            secondary={todayRecord?.signOutAt ? fmtUK(todayRecord.signOutAt) : "—"}
-            secondarySub="UK"
-          />
-          <MetricCard
-            label="Late"
-            icon={AlertTriangle}
-            tone={todayMetrics.lateMin > 0 ? "warn" : "muted"}
-            primary={fmtMinutes(todayMetrics.lateMin)}
-          />
-          <MetricCard
-            label="Overtime"
-            icon={TrendingUp}
-            tone={todayMetrics.overtimeMin > 0 ? "success" : "muted"}
-            primary={fmtMinutes(todayMetrics.overtimeMin)}
-          />
+      {/* Today */}
+      <section className="adm-glass overflow-hidden rounded-2xl border-[1px] border-border bg-card">
+        <div className="flex items-center gap-[10px] px-[20px] py-[14px]">
+          <span className="adm-icon grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+            <Clock className="h-4 w-4" />
+          </span>
+          <div>
+            <h2 className="text-[15px] font-bold leading-[20px]">Today</h2>
+            <p className="text-[12px] leading-[16px] text-muted-foreground">{todayLabel}</p>
+          </div>
         </div>
-
-        <div className="mt-5">
-          <TeacherWorkdayCard initial={workdayInitial} />
+        <div className="grid grid-cols-2 border-t border-border sm:grid-cols-4">
+          {todayStats.map((s, i) => (
+            <div
+              key={s.label}
+              className={`flex items-center gap-[10px] px-[14px] py-[16px] sm:gap-[12px] sm:px-[20px] ${
+                i % 2 === 1 ? "border-l border-border" : ""
+              } ${i >= 2 ? "border-t border-border sm:border-t-0" : ""} ${i === 2 ? "sm:border-l" : ""}`}
+            >
+              <span className="adm-icon grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-primary/15 to-accent/15 text-primary sm:h-10 sm:w-10">
+                <s.icon className="h-[18px] w-[18px]" />
+              </span>
+              <div className="min-w-0">
+                <p
+                  className={`whitespace-nowrap text-[16px] font-bold leading-[22px] sm:text-[18px] sm:leading-[24px] ${
+                    s.tone === "late" ? "text-amber-600" : s.tone === "overtime" ? "text-emerald-600" : ""
+                  }`}
+                >
+                  {s.value}
+                </p>
+                <p className="text-[12px] leading-[16px] text-muted-foreground">{s.label}</p>
+                <p className="truncate text-[11px] leading-[15px] text-muted-foreground">{s.sub}</p>
+              </div>
+            </div>
+          ))}
         </div>
-      </div>
+      </section>
 
       {/* Recent records */}
-      <div className="rounded-2xl border border-border bg-card overflow-hidden">
-        <div className="p-6 border-b border-border">
-          <h2 className="text-base font-bold inline-flex items-center gap-2">
-            <CalendarClock className="h-4 w-4 text-primary" /> Recent Records
-          </h2>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Last {DAYS_TO_SHOW} PKT days
-          </p>
+      <section className="adm-glass overflow-hidden rounded-2xl border-[1px] border-border bg-card">
+        <div className="flex items-center gap-[10px] px-[20px] py-[14px]">
+          <span className="adm-icon grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+            <CalendarClock className="h-4 w-4" />
+          </span>
+          <div>
+            <h2 className="text-[15px] font-bold leading-[20px]">Recent Records</h2>
+            <p className="text-[12px] leading-[16px] text-muted-foreground">
+              Last {DAYS_TO_SHOW} PKT days · {records.length} {records.length === 1 ? "record" : "records"}
+            </p>
+          </div>
         </div>
 
         {records.length === 0 ? (
-          <div className="p-12 text-center text-sm text-muted-foreground italic">
+          <div className="adm-rows border-t border-border px-[20px] py-[40px] text-center text-[13px] text-muted-foreground">
             No attendance recorded yet.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="bg-muted/40">
-                <tr className="text-left">
-                  <th className="px-4 py-3 font-semibold uppercase tracking-wide text-muted-foreground">
-                    Date
-                  </th>
-                  <th className="px-4 py-3 font-semibold uppercase tracking-wide text-muted-foreground">
-                    Check In
-                  </th>
-                  <th className="px-4 py-3 font-semibold uppercase tracking-wide text-muted-foreground">
-                    Check Out
-                  </th>
-                  <th className="px-4 py-3 font-semibold uppercase tracking-wide text-muted-foreground">
-                    Hours
-                  </th>
-                  <th className="px-4 py-3 font-semibold uppercase tracking-wide text-muted-foreground">
-                    Late
-                  </th>
-                  <th className="px-4 py-3 font-semibold uppercase tracking-wide text-muted-foreground">
-                    Overtime
-                  </th>
-                  <th className="px-4 py-3 font-semibold uppercase tracking-wide text-muted-foreground">
-                    Status
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {records.map((r) => {
-                  const m = workdayMetrics(r, r.date, shift);
-                  return (
-                    <tr key={r.id} className="hover:bg-muted/20">
-                      <td className="px-4 py-3 font-mono">{fmtDate(r.date)}</td>
-                      <td className="px-4 py-3">
-                        <div className="font-bold">
-                          {fmtPKT(r.signInAt)}{" "}
-                          <span className="text-[10px] text-muted-foreground">PKT</span>
-                        </div>
-                        <div className="text-[10px] text-muted-foreground">
-                          {fmtUK(r.signInAt)} UK
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        {r.signOutAt ? (
-                          <>
-                            <div className="font-bold">
-                              {fmtPKT(r.signOutAt)}{" "}
-                              <span className="text-[10px] text-muted-foreground">PKT</span>
-                            </div>
-                            <div className="text-[10px] text-muted-foreground">
-                              {fmtUK(r.signOutAt)} UK
-                            </div>
-                          </>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 font-bold">
-                        {m.workedMs > 0 ? fmtDurationHM(m.workedMs) : "—"}
-                      </td>
-                      <td className="px-4 py-3">
-                        {m.lateMin > 0 ? (
-                          <span className="text-destructive font-semibold">
-                            {fmtMinutes(m.lateMin)}
-                          </span>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        {m.overtimeMin > 0 ? (
-                          <span className="text-emerald-600 font-semibold">
-                            {fmtMinutes(m.overtimeMin)}
-                          </span>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        <StatusBadge status={m.status} />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <>
+            <div className="hidden overflow-x-auto border-t border-border md:block">
+              <table className="w-full min-w-[720px]">
+                <thead>
+                  <tr className="border-b border-border text-left text-[11px] uppercase tracking-[0.06em] text-muted-foreground">
+                    <th className="px-[20px] py-[12px] font-semibold">Date</th>
+                    <th className="px-[20px] py-[12px] font-semibold">Check In</th>
+                    <th className="px-[20px] py-[12px] font-semibold">Check Out</th>
+                    <th className="px-[20px] py-[12px] font-semibold">Hours</th>
+                    <th className="px-[20px] py-[12px] font-semibold">Late</th>
+                    <th className="px-[20px] py-[12px] font-semibold">Overtime</th>
+                    <th className="px-[20px] py-[12px] font-semibold">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="adm-rows divide-y divide-border">
+                  {records.map((r) => {
+                    const m = workdayMetrics(r, r.date, shift);
+                    return (
+                      <tr key={r.id} className="align-middle text-[13px] transition-colors hover:bg-muted/30">
+                        <td className="whitespace-nowrap px-[20px] py-[12px] font-semibold tabular-nums">{fmtDate(r.date)}</td>
+                        <td className="px-[20px] py-[12px]">
+                          <TimeCell at={r.signInAt} />
+                        </td>
+                        <td className="px-[20px] py-[12px]">
+                          {r.signOutAt ? <TimeCell at={r.signOutAt} /> : <span className="text-muted-foreground">—</span>}
+                        </td>
+                        <td className="px-[20px] py-[12px] font-bold">{m.workedMs > 0 ? fmtDurationHM(m.workedMs) : "—"}</td>
+                        <td className="px-[20px] py-[12px]">
+                          {m.lateMin > 0 ? (
+                            <span className="font-semibold text-amber-600">{fmtMinutes(m.lateMin)}</span>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </td>
+                        <td className="px-[20px] py-[12px]">
+                          {m.overtimeMin > 0 ? (
+                            <span className="font-semibold text-emerald-600">{fmtMinutes(m.overtimeMin)}</span>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </td>
+                        <td className="px-[20px] py-[12px]">
+                          <StatusBadge status={m.status} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Phones: one block per day instead of a sideways-scrolling table */}
+            <ul className="adm-rows divide-y divide-border border-t border-border md:hidden">
+              {records.map((r) => {
+                const m = workdayMetrics(r, r.date, shift);
+                return (
+                  <li key={r.id} className="space-y-[8px] px-[16px] py-[14px]">
+                    <div className="flex items-center justify-between gap-[8px]">
+                      <p className="text-[13px] font-semibold tabular-nums">{fmtDate(r.date)}</p>
+                      <StatusBadge status={m.status} />
+                    </div>
+                    <div className="grid grid-cols-2 gap-[8px] text-[12px]">
+                      <div>
+                        <span className="block text-[11px] text-muted-foreground">Check in</span>
+                        <TimeCell at={r.signInAt} />
+                      </div>
+                      <div>
+                        <span className="block text-[11px] text-muted-foreground">Check out</span>
+                        {r.signOutAt ? <TimeCell at={r.signOutAt} /> : <span className="text-muted-foreground">—</span>}
+                      </div>
+                    </div>
+                    <p className="text-[12px] text-muted-foreground">
+                      <span className="font-bold text-foreground">{m.workedMs > 0 ? fmtDurationHM(m.workedMs) : "—"}</span> worked
+                      {m.lateMin > 0 && <span className="font-semibold text-amber-600"> · {fmtMinutes(m.lateMin)} late</span>}
+                      {m.overtimeMin > 0 && (
+                        <span className="font-semibold text-emerald-600"> · {fmtMinutes(m.overtimeMin)} overtime</span>
+                      )}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
         )}
+      </section>
+    </div>
+  );
+}
+
+// A time in PKT, with the same moment in UK time under it
+function TimeCell({ at }: { at: Date }) {
+  return (
+    <div>
+      <div className="font-bold">
+        {fmtPKT(at)} <span className="text-[10px] font-semibold text-muted-foreground">PKT</span>
       </div>
+      <div className="text-[11px] text-muted-foreground">{fmtUK(at)} UK</div>
     </div>
   );
 }
@@ -232,69 +274,13 @@ export default async function TeacherMyWorkdayPage() {
 function StatusBadge({ status }: { status: "On Time" | "Late" | "Working" | "Absent" }) {
   const map = {
     "On Time": "bg-emerald-500/15 text-emerald-700",
-    Late: "bg-[hsl(var(--gold)/0.15)] text-[hsl(var(--gold))]",
-    Working: "bg-primary/15 text-primary",
+    Late: "bg-amber-500/15 text-amber-700",
+    Working: "bg-primary/10 text-primary",
     Absent: "bg-destructive/15 text-destructive",
   };
   return (
-    <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold ${map[status]}`}
-    >
+    <span className={`inline-flex items-center rounded-full px-[10px] py-[2px] text-[11px] font-bold ${map[status]}`}>
       {status}
     </span>
-  );
-}
-
-function MetricCard({
-  label,
-  icon: Icon,
-  tone,
-  primary,
-  primarySub,
-  secondary,
-  secondarySub,
-}: {
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-  tone: "primary" | "warn" | "success" | "muted";
-  primary: string;
-  primarySub?: string;
-  secondary?: string;
-  secondarySub?: string;
-}) {
-  const toneCls = {
-    primary: "border-primary/30 bg-primary/5",
-    warn: "border-[hsl(var(--gold))]/40 bg-[hsl(var(--gold)/0.08)]",
-    success: "border-emerald-500/30 bg-emerald-500/5",
-    muted: "border-border bg-background",
-  }[tone];
-
-  const iconCls = {
-    primary: "text-primary",
-    warn: "text-[hsl(var(--gold))]",
-    success: "text-emerald-600",
-    muted: "text-muted-foreground",
-  }[tone];
-
-  return (
-    <div className={`rounded-xl border p-3 ${toneCls}`}>
-      <p className="text-[10px] uppercase font-bold tracking-wide text-muted-foreground inline-flex items-center gap-1">
-        <Icon className={`h-3 w-3 ${iconCls}`} /> {label}
-      </p>
-      <p className="mt-1.5 text-lg font-bold leading-tight">
-        {primary}
-        {primarySub && (
-          <span className="text-[10px] text-muted-foreground font-semibold ml-1">
-            {primarySub}
-          </span>
-        )}
-      </p>
-      {secondary && (
-        <p className="text-[10px] text-muted-foreground mt-0.5">
-          {secondary}
-          {secondarySub && <span className="ml-1">{secondarySub}</span>}
-        </p>
-      )}
-    </div>
   );
 }

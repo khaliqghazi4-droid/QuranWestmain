@@ -44,7 +44,7 @@ export const getTeacherDashboardData = unstable_cache(
         select: {
           id: true,
           progress: true,
-          student: { select: { id: true, name: true } },
+          student: { select: { id: true, name: true, image: true } },
           course: { select: { name: true } },
         },
         orderBy: { startedAt: "desc" },
@@ -278,6 +278,7 @@ export const getTeacherProfile = unstable_cache(
         bio: true,
         role: true,
         createdAt: true,
+        image: true,
       },
     });
     return user ? { ...user, createdAt: user.createdAt.toISOString() } : null;

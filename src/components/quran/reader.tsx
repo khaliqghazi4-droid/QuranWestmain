@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { Play, Search, Bookmark, Volume2, ArrowRight } from "lucide-react";
-import { getSurahs, getRandomVerse } from "@/lib/quran-api";
+import { getSurahs, getRandomVerse, plainTranslation } from "@/lib/quran-api";
 
 // Shared list/reader. `basePath` controls where surah links navigate
 // (e.g. /app/student/quran or /app/teacher/quran) so middleware doesn't
@@ -46,7 +46,7 @@ export async function QuranReader({ basePath }: { basePath: string }) {
             style={{ animationDelay: "150ms" }}
           >
             &ldquo;
-            {verseOfDay?.translations?.[0]?.text?.replace(/<[^>]*>/g, "") ??
+            {(plainTranslation(verseOfDay?.translations?.[0]?.text) || null) ??
               "And my success is not but through Allah."}
             &rdquo;
           </p>

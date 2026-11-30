@@ -72,8 +72,8 @@ export function Sidebar({
           // Admin: a little wider so the longest label ("Teacher Attendance")
           // fits; light mode makes it navy with a gold active link (globals.css)
           isAdmin && "w-56 adm-sidebar",
-          // Student: the admin's colours only, layout unchanged
-          role === "student" && "adm-sidebar"
+          // Student and teacher: the admin's colours only, layout unchanged
+          (role === "student" || role === "teacher") && "adm-sidebar"
         )}
       >
         <div
@@ -82,8 +82,8 @@ export function Sidebar({
             collapsed && "px-[24px] lg:justify-center lg:px-2",
             // 6px + the 36px buttons: as tall as the header (h-12), so their bottom lines meet
             isAdmin && "py-[6px] adm-sidebar-top",
-            // Student: same height as the header too, so their bottom lines meet
-            role === "student" && "py-[6px] adm-sidebar-top"
+            // Student and teacher: same height as the header too, so their bottom lines meet
+            (role === "student" || role === "teacher") && "py-[6px] adm-sidebar-top"
           )}
         >
           <a

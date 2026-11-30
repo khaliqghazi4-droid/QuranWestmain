@@ -203,8 +203,8 @@ export function ProfileEditor({ user: initialUser }: { user: User }) {
     handleSave,
     cancel,
   } = useProfileEditor(initialUser);
-  // Profile photo: admins and students (the teacher profile comes later)
-  const canChangePhoto = user.role === "ADMIN" || user.role === "STUDENT";
+  // Profile photo: admins, teachers and students
+  const canChangePhoto = user.role === "ADMIN" || user.role === "TEACHER" || user.role === "STUDENT";
   const [pwOpen, setPwOpen] = React.useState(false);
 
   return (

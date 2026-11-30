@@ -1,11 +1,11 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
   Plus,
   Search,
-  Filter,
   Eye,
   Pencil,
   Trash2,
@@ -23,6 +23,17 @@ import {
 } from "lucide-react";
 import { PdfUploader } from "@/components/pdf-uploader";
 import { PdfViewer } from "@/components/pdf-viewer";
+import { FilterSelect, type FilterOption } from "@/components/admin/filter-select";
+import { FormSelect } from "@/components/admin/form-select";
+import { ConfirmDialog } from "@/components/admin/confirm-dialog";
+import {
+  AdminModal,
+  MODAL_FIELD,
+  MODAL_LABEL,
+  ModalError,
+  ModalSecondary,
+  ModalSubmit,
+} from "@/components/admin/modal-frame";
 
 export type CourseRef = { id: string; name: string };
 
@@ -96,6 +107,9 @@ export function NotesManager({
     title: string;
   } | null>(null);
   const [deleting, setDeleting] = React.useState<string | null>(null);
+  // The note waiting on the delete confirmation
+  const [deleteTarget, setDeleteTarget] = React.useState<NoteItem | null>(null);
+  const [deleteError, setDeleteError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     setNotes(initialNotes);
@@ -114,16 +128,29 @@ export function NotesManager({
     return matchesQ && matchesCourse;
   });
 
-  async function handleDelete(id: string, title: string) {
-    if (!confirm(`Delete note "${title}"? This cannot be undone.`)) return;
+  const filterOptions: FilterOption<string>[] = [
+    { value: "all", label: "All notes", count: notes.length },
+    { value: "none", label: "No course", count: notes.filter((n) => !n.courseId).length },
+    ...courses.map((c) => ({
+      value: c.id,
+      label: c.name,
+      count: notes.filter((n) => n.courseId === c.id).length,
+    })),
+  ];
+
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    const id = deleteTarget.id;
+    setDeleteError(null);
     setDeleting(id);
     const res = await fetch(`/api/teacher/notes/${id}`, { method: "DELETE" });
     setDeleting(null);
     if (!res.ok) {
-      alert("Delete failed");
+      setDeleteError("Couldn't delete this note. Try again in a moment.");
       return;
     }
     setNotes((prev) => prev.filter((n) => n.id !== id));
+    setDeleteTarget(null);
     router.refresh();
   }
 
@@ -138,95 +165,90 @@ export function NotesManager({
     router.refresh();
   }
 
+  const actionBtn =
+    "grid h-7 w-7 place-items-center rounded-full transition-colors hover:bg-primary/10 hover:text-primary";
+
+  // Admin look: a glass toolbar (course pill, search, New Note), then glass
+  // note cards with their actions in one pill. Sizes written out: Bootstrap's
+  // .text-sm/.text-xs have no line height.
   return (
-    <div className="space-y-4">
-      {/* Toolbar */}
-      <div className="rounded-2xl border border-border bg-card p-4 flex flex-wrap items-center gap-3">
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-primary/15 to-accent/15 text-primary">
-            <Filter className="h-4 w-4" />
+    <div className="space-y-5">
+      {/* relative z-[5]: the course menu opens over the cards below */}
+      <div className="adm-glass relative z-[5] flex flex-wrap items-center gap-[10px] rounded-2xl border-[1px] border-border bg-card px-[16px] py-[14px] sm:px-[20px]">
+        <div className="mr-auto min-w-0">
+          <h2 className="text-[15px] font-bold leading-[22px]">Notes</h2>
+          <p className="text-[12px] leading-[18px] text-muted-foreground">
+            <span className="font-bold text-foreground">{filtered.length}</span>{" "}
+            {filtered.length === 1 ? "note" : "notes"}
+            {filtered.length !== notes.length && ` of ${notes.length}`}
+          </p>
+        </div>
+        <div className="flex w-full flex-wrap items-center gap-[8px] sm:w-auto">
+          <FilterSelect label="Course" value={courseFilter} onChange={setCourseFilter} options={filterOptions} />
+          <div className="relative min-w-[140px] flex-1 sm:w-60 sm:flex-none">
+            <Search className="pointer-events-none absolute left-[12px] top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search notes"
+              aria-label="Search notes"
+              className="w-full rounded-full border-[1px] border-border bg-background py-[8px] pl-[36px] pr-[16px] text-[13.5px] leading-[20px] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            />
           </div>
-          <select
-            value={courseFilter}
-            onChange={(e) => setCourseFilter(e.target.value)}
-            className="rounded-full border border-border bg-background px-4 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+          <button
+            onClick={() => {
+              setEditing(null);
+              setModalOpen(true);
+            }}
+            className="inline-flex shrink-0 items-center gap-[8px] rounded-full bg-gradient-to-r from-primary to-accent px-[18px] py-[9px] text-[13.5px] font-semibold leading-[20px] text-primary-foreground shadow-md transition-shadow hover:shadow-lg"
           >
-            <option value="all">All notes ({notes.length})</option>
-            <option value="none">
-              No course ({notes.filter((n) => !n.courseId).length})
-            </option>
-            {courses.map((c) => {
-              const count = notes.filter((n) => n.courseId === c.id).length;
-              return (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({count})
-                </option>
-              );
-            })}
-          </select>
+            <Plus className="h-4 w-4" /> New Note
+          </button>
         </div>
-        <div className="flex-1" />
-        <div className="relative max-w-sm w-full sm:w-auto">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search notes..."
-            className="w-full sm:w-64 rounded-full border border-border bg-background pl-10 pr-4 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-          />
-        </div>
-        <button
-          onClick={() => {
-            setEditing(null);
-            setModalOpen(true);
-          }}
-          className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-primary to-accent px-4 py-2 text-sm font-semibold text-primary-foreground shadow-md hover:shadow-lg shrink-0"
-        >
-          <Plus className="h-4 w-4" /> New Note
-        </button>
       </div>
 
       {/* List */}
       {filtered.length === 0 ? (
-        <div className="rounded-2xl border-2 border-dashed border-border bg-card/50 p-12 text-center">
-          <StickyNote className="mx-auto h-12 w-12 text-muted-foreground/40" />
-          <p className="mt-4 text-sm font-semibold">
+        <div className="adm-glass rounded-2xl border-[1px] border-dashed border-border bg-card/50 p-[48px] text-center">
+          <div className="adm-icon mx-auto grid h-12 w-12 place-items-center rounded-lg bg-primary/10 text-primary">
+            <StickyNote className="h-6 w-6" />
+          </div>
+          <p className="mt-[12px] text-[14px] font-semibold leading-[20px]">
             {notes.length === 0 ? "No notes yet" : "No notes match your filter"}
           </p>
           {notes.length === 0 && (
-            <p className="mt-1 text-xs text-muted-foreground max-w-md mx-auto">
-              Create your first note — text content + an optional PDF
-              attachment.
+            <p className="mx-auto mt-[4px] max-w-md text-[12.5px] leading-[18px] text-muted-foreground">
+              Create your first note: text content and an optional PDF attachment.
             </p>
           )}
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-[16px] sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((n) => (
             <div
               key={n.id}
-              className="rounded-2xl border border-border bg-card p-4 hover:border-primary/30 transition-colors flex flex-col"
+              className="adm-glass flex flex-col rounded-2xl border-[1px] border-border bg-card p-[18px] transition-all hover:-translate-y-0.5 hover:border-primary/40"
             >
-              <div className="flex items-start gap-2">
-                <div className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-primary/15 to-accent/15 text-primary shrink-0">
-                  <StickyNote className="h-4 w-4" />
+              <div className="flex items-start gap-[12px]">
+                <div className="adm-icon grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-primary/15 to-accent/15 text-primary">
+                  <StickyNote className="h-[18px] w-[18px]" />
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-bold truncate">{n.title}</p>
-                  <div className="mt-0.5 flex flex-wrap gap-1">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[15px] font-bold leading-[21px]">{n.title}</p>
+                  <div className="mt-[4px] flex flex-wrap gap-[6px]">
                     {n.courseName && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
-                        <BookOpen className="h-2.5 w-2.5" /> {n.courseName}
+                      <span className="adm-chip inline-flex items-center gap-[4px] rounded-full bg-primary/10 px-[9px] py-[2px] text-[11px] font-semibold leading-[16px] text-primary">
+                        <BookOpen className="h-3 w-3" /> {n.courseName}
                       </span>
                     )}
                     {n.sharedWith.length > 0 && (
                       <button
                         onClick={() => setSharing(n)}
-                        className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-bold text-accent hover:bg-accent/25"
+                        className="inline-flex items-center gap-[4px] rounded-full bg-emerald-500/15 px-[9px] py-[2px] text-[11px] font-semibold leading-[16px] text-emerald-700 transition-colors hover:bg-emerald-500/25"
                         title="Students who can see this note"
                       >
-                        <Users className="h-2.5 w-2.5" /> Shared with {n.sharedWith.length}
+                        <Users className="h-3 w-3" /> Shared with {n.sharedWith.length}
                       </button>
                     )}
                   </div>
@@ -234,7 +256,7 @@ export function NotesManager({
               </div>
 
               {n.content && (
-                <p className="mt-3 text-xs text-muted-foreground line-clamp-4 whitespace-pre-wrap">
+                <p className="mt-[12px] line-clamp-4 whitespace-pre-wrap text-[12.5px] leading-[18px] text-muted-foreground">
                   {n.content}
                 </p>
               )}
@@ -247,55 +269,58 @@ export function NotesManager({
                       title: n.fileName || n.title,
                     })
                   }
-                  className="mt-3 inline-flex items-center gap-1 self-start rounded-full bg-muted px-2.5 py-1 text-[10px] font-semibold hover:bg-muted/70"
+                  className="adm-tile mt-[12px] inline-flex max-w-full items-center gap-[6px] self-start rounded-full border-[1px] border-border bg-background px-[10px] py-[4px] text-[11.5px] font-semibold leading-[16px] transition-colors hover:border-primary/40 hover:text-primary"
+                  title="View PDF"
                 >
-                  <FileText className="h-3 w-3 text-primary" />
-                  {n.fileName || "View PDF"}
+                  <FileText className="h-3.5 w-3.5 shrink-0 text-primary" />
+                  <span className="truncate">{n.fileName || "View PDF"}</span>
                 </button>
               )}
 
-              <div className="mt-auto pt-3 border-t border-border flex items-center justify-between">
-                <p className="text-[10px] text-muted-foreground inline-flex items-center gap-1">
-                  <Calendar className="h-3 w-3" />
-                  {formatNoteDate(n.createdAt)}
-                </p>
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => setViewing(n)}
-                    className="grid h-7 w-7 place-items-center rounded-full hover:bg-primary/10 hover:text-primary"
-                    title="View"
-                  >
-                    <Eye className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    onClick={() => setSharing(n)}
-                    className="grid h-7 w-7 place-items-center rounded-full hover:bg-primary/10 hover:text-primary"
-                    title="Share with students"
-                  >
-                    <Share2 className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    onClick={() => {
-                      setEditing(n);
-                      setModalOpen(true);
-                    }}
-                    className="grid h-7 w-7 place-items-center rounded-full hover:bg-primary/10 hover:text-primary"
-                    title="Edit"
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    onClick={() => handleDelete(n.id, n.title)}
-                    disabled={deleting === n.id}
-                    className="grid h-7 w-7 place-items-center rounded-full hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
-                    title="Delete"
-                  >
-                    {deleting === n.id ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Trash2 className="h-3.5 w-3.5" />
-                    )}
-                  </button>
+              {/* mt-auto: the footers line up along the bottom of a row of cards */}
+              <div className="mt-auto pt-[14px]">
+                <div className="flex items-center justify-between gap-[8px] border-t border-border pt-[12px]">
+                  <p className="inline-flex items-center gap-[5px] text-[11.5px] leading-[16px] text-muted-foreground">
+                    <Calendar className="h-3.5 w-3.5" />
+                    {formatNoteDate(n.createdAt)}
+                  </p>
+                  <div className="inline-flex items-center gap-[2px] rounded-full border-[1px] border-border bg-background/70 p-[3px] text-muted-foreground">
+                    <button onClick={() => setViewing(n)} className={actionBtn} title="View" aria-label="View note">
+                      <Eye className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      onClick={() => setSharing(n)}
+                      className={actionBtn}
+                      title="Share with students"
+                      aria-label="Share note"
+                    >
+                      <Share2 className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      onClick={() => {
+                        setEditing(n);
+                        setModalOpen(true);
+                      }}
+                      className={actionBtn}
+                      title="Edit"
+                      aria-label="Edit note"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <span aria-hidden="true" className="mx-[3px] h-4 w-px bg-border" />
+                    <button
+                      onClick={() => {
+                        setDeleteError(null);
+                        setDeleteTarget(n);
+                      }}
+                      disabled={deleting === n.id}
+                      className="grid h-7 w-7 place-items-center rounded-full transition-colors hover:bg-rose-500/10 hover:text-rose-600 disabled:opacity-50"
+                      title="Delete"
+                      aria-label="Delete note"
+                    >
+                      {deleting === n.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -343,6 +368,20 @@ export function NotesManager({
         />
       )}
 
+      {deleteTarget && (
+        <ConfirmDialog
+          title="Delete this note?"
+          busy={deleting === deleteTarget.id}
+          error={deleteError}
+          onConfirm={confirmDelete}
+          onCancel={() => setDeleteTarget(null)}
+        >
+          <span className="font-semibold text-foreground">{deleteTarget.title}</span> will be deleted
+          {deleteTarget.sharedWith.length > 0 ? ", and the students it is shared with will no longer see it" : ""}.
+          This cannot be undone.
+        </ConfirmDialog>
+      )}
+
       {pdfViewing && (
         <PdfViewer
           url={pdfViewing.url}
@@ -351,6 +390,61 @@ export function NotesManager({
         />
       )}
     </div>
+  );
+}
+
+// The frame of the notes pop-ups that aren't a plain AdminModal form (the
+// editor brings its own form; the viewer has none): portalled into the
+// dashboard shell with the admin's adm-modal look, an icon square, title and
+// sub, optional header actions, and a scrolling body.
+function NotesModalFrame({
+  icon: Icon,
+  title,
+  sub,
+  actions,
+  onClose,
+  closeOnBackdrop = true,
+  children,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  title: string;
+  sub: React.ReactNode;
+  actions?: React.ReactNode;
+  onClose: () => void;
+  closeOnBackdrop?: boolean;
+  children: React.ReactNode;
+}) {
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-[16px] backdrop-blur-sm animate-fade-in"
+      onClick={closeOnBackdrop ? onClose : undefined}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="adm-modal flex max-h-[min(90vh,760px)] w-full max-w-[640px] flex-col overflow-hidden rounded-3xl border-[1px] border-border bg-card shadow-2xl"
+      >
+        <div className="flex items-center gap-[12px] border-b border-border px-[24px] py-[18px]">
+          <span className="adm-icon grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-primary/15 to-accent/15 text-primary">
+            <Icon className="h-[18px] w-[18px]" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-[17px] font-bold leading-[24px]">{title}</h2>
+            <div className="text-[12.5px] leading-[18px] text-muted-foreground">{sub}</div>
+          </div>
+          {actions}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>,
+    document.querySelector(".admin-dashboard") ?? document.body
   );
 }
 
@@ -387,7 +481,9 @@ function ShareNoteModal({
     });
   }
 
-  async function save() {
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (students.length === 0) return;
     setError(null);
     setSaving(true);
     try {
@@ -404,124 +500,93 @@ function ShareNoteModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 overflow-y-auto bg-foreground/40 backdrop-blur-sm animate-fade-in"
-      onClick={onClose}
+    <AdminModal
+      icon={Share2}
+      title="Share note"
+      sub={<span className="block truncate">{note.title}</span>}
+      onClose={onClose}
+      onSubmit={save}
+      footer={
+        <ModalSubmit busy={saving} icon={Check}>
+          Save
+        </ModalSubmit>
+      }
     >
-      <div className="flex min-h-full items-start sm:items-center justify-center p-4">
-        <div
-          onClick={(e) => e.stopPropagation()}
-          className="w-full max-w-md rounded-3xl border border-border bg-card shadow-2xl my-auto"
-        >
-          <div className="flex items-start justify-between gap-3 p-5 border-b border-border">
-            <div className="min-w-0">
-              <h2 className="text-base font-bold">Share note</h2>
-              <p className="mt-0.5 text-xs text-muted-foreground truncate">{note.title}</p>
+      <p className="text-[12.5px] leading-[18px] text-muted-foreground">
+        Ticked students can see this note in their class and on their Notes page.
+      </p>
+
+      {error && <ModalError>{error}</ModalError>}
+
+      {students.length === 0 ? (
+        <p className="rounded-xl border-[1px] border-dashed border-border p-[16px] text-center text-[12.5px] leading-[18px] text-muted-foreground">
+          You don&apos;t have any students yet.
+        </p>
+      ) : (
+        <>
+          {students.length > 6 && (
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-[12px] top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search students..."
+                aria-label="Search students"
+                className={`${MODAL_FIELD} pl-[36px]`}
+              />
             </div>
-            <button
-              onClick={onClose}
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-muted"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          <div className="p-5 space-y-3">
-            <p className="text-xs text-muted-foreground">
-              Ticked students can see this note in their class and on their Notes page.
-            </p>
-
-            {error && (
-              <div className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
-                <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" /> {error}
-              </div>
+          )}
+          <ul className="max-h-72 divide-y divide-border overflow-y-auto rounded-xl border-[1px] border-border bg-background">
+            {visible.map((s) => {
+              const on = selected.has(s.id);
+              return (
+                <li key={s.id}>
+                  <button
+                    type="button"
+                    onClick={() => toggle(s.id)}
+                    aria-pressed={on}
+                    className={`flex w-full items-center gap-[12px] px-[12px] py-[10px] text-left transition-colors ${
+                      on ? "bg-primary/[0.07]" : "hover:bg-muted/60"
+                    }`}
+                  >
+                    <span
+                      className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border-[1px] ${
+                        on
+                          ? "border-transparent bg-gradient-to-br from-primary to-accent text-primary-foreground"
+                          : "border-border bg-card"
+                      }`}
+                    >
+                      {on && <Check className="h-3.5 w-3.5" />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13.5px] font-semibold leading-[19px]">{s.name}</span>
+                      <span className="block truncate text-[11.5px] leading-[16px] text-muted-foreground">
+                        {s.courseNames.join(", ")}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+            {visible.length === 0 && (
+              <li className="p-[16px] text-center text-[12.5px] text-muted-foreground">
+                No students match &quot;{query}&quot;
+              </li>
             )}
-
-            {students.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
-                You don&apos;t have any students yet.
-              </p>
+          </ul>
+          <p className="text-[12px] leading-[17px] text-muted-foreground">
+            {selected.size === 0 ? (
+              "Not shared with anyone"
             ) : (
               <>
-                {students.length > 6 && (
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                    <input
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                      placeholder="Search students..."
-                      className="w-full rounded-xl border border-border bg-background pl-9 pr-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-                    />
-                  </div>
-                )}
-                <ul className="max-h-72 overflow-y-auto rounded-xl border border-border divide-y divide-border">
-                  {visible.map((s) => {
-                    const on = selected.has(s.id);
-                    return (
-                      <li key={s.id}>
-                        <button
-                          type="button"
-                          onClick={() => toggle(s.id)}
-                          aria-pressed={on}
-                          className={`flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors ${
-                            on ? "bg-primary/5" : "hover:bg-muted/50"
-                          }`}
-                        >
-                          <span
-                            className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border ${
-                              on
-                                ? "border-primary bg-primary text-primary-foreground"
-                                : "border-border bg-background"
-                            }`}
-                          >
-                            {on && <Check className="h-3.5 w-3.5" />}
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-semibold">{s.name}</span>
-                            <span className="block truncate text-[11px] text-muted-foreground">
-                              {s.courseNames.join(", ")}
-                            </span>
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                  {visible.length === 0 && (
-                    <li className="p-4 text-center text-xs text-muted-foreground">
-                      No students match &quot;{query}&quot;
-                    </li>
-                  )}
-                </ul>
+                Shared with <span className="font-bold text-foreground">{selected.size}</span>{" "}
+                {selected.size === 1 ? "student" : "students"}
               </>
             )}
-          </div>
-
-          <div className="flex items-center justify-between gap-2 p-5 pt-0">
-            <p className="text-xs text-muted-foreground">
-              {selected.size === 0 ? "Not shared" : `${selected.size} selected`}
-            </p>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-full border border-border px-5 py-2 text-sm font-semibold hover:bg-muted"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={save}
-                disabled={saving || students.length === 0}
-                className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-primary to-accent px-5 py-2 text-sm font-semibold text-primary-foreground shadow-md disabled:opacity-60"
-              >
-                {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-                Save
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+          </p>
+        </>
+      )}
+    </AdminModal>
   );
 }
 
@@ -537,41 +602,22 @@ function NoteEditorModal({
   onSaved: (n: NoteItem) => void;
 }) {
   return (
-    <div
-      className="fixed inset-0 z-50 overflow-y-auto bg-foreground/40 backdrop-blur-sm animate-fade-in"
-      onClick={onClose}
+    <NotesModalFrame
+      icon={note ? Pencil : StickyNote}
+      title={note ? "Edit Note" : "New Note"}
+      sub="Text and an optional PDF, filed under a course if you like"
+      onClose={onClose}
+      closeOnBackdrop={false}
     >
-      <div className="flex min-h-full items-start sm:items-center justify-center p-4">
-        <div
-          onClick={(e) => e.stopPropagation()}
-          className="w-full max-w-2xl rounded-3xl border border-border bg-card shadow-2xl my-auto"
-        >
-          <div className="sticky top-0 z-10 flex items-center justify-between p-5 border-b border-border bg-card">
-            <h2 className="text-base font-bold">
-              {note ? "Edit Note" : "New Note"}
-            </h2>
-            <button
-              onClick={onClose}
-              className="grid h-9 w-9 place-items-center rounded-full hover:bg-muted"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          <NoteEditorForm
-            note={note}
-            courses={courses}
-            onCancel={onClose}
-            onSaved={onSaved}
-          />
-        </div>
-      </div>
-    </div>
+      <NoteEditorForm note={note} courses={courses} onCancel={onClose} onSaved={onSaved} />
+    </NotesModalFrame>
   );
 }
 
 // The note form. Also used inside the class room's notes panel (`compact`),
 // so the teacher can write notes mid-class without covering the meeting.
+// The pop-up version takes the admin form look (fields, course menu, a fixed
+// footer); the compact one is unchanged.
 export function NoteEditorForm({
   note,
   courses,
@@ -678,20 +724,75 @@ export function NoteEditorForm({
     }
   }
 
-  // Smaller controls in the class room's narrow panel
-  const labelClass = `block font-semibold text-muted-foreground ${
-    compact ? "text-[11px] mb-1" : "text-xs mb-1.5"
-  }`;
-  const fieldClass = `w-full rounded-xl border border-border bg-background focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 ${
-    compact ? "px-3 py-2 text-xs" : "px-4 py-2.5 text-sm"
-  }`;
-  const buttonSize = compact ? "px-3 py-1.5 text-xs" : "px-5 py-2 text-sm";
+  if (!compact) {
+    // The pop-up: fields scroll, the buttons stay at the bottom
+    return (
+      <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+        <div className="min-h-0 flex-1 space-y-[16px] overflow-y-auto px-[24px] py-[20px]">
+          {error && <ModalError>{error}</ModalError>}
+
+          <div>
+            <label htmlFor="note-title" className={MODAL_LABEL}>
+              Title *
+            </label>
+            <input
+              id="note-title"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g. Tajweed — Madd rules reference"
+              className={MODAL_FIELD}
+            />
+          </div>
+
+          <div>
+            <span className={MODAL_LABEL}>Course (optional)</span>
+            <FormSelect
+              label="Course"
+              value={courseId}
+              onChange={setCourseId}
+              options={[{ value: "", label: "No specific course" }, ...courses.map((c) => ({ value: c.id, label: c.name }))]}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="note-content" className={MODAL_LABEL}>
+              Notes (text)
+            </label>
+            <textarea
+              id="note-content"
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              rows={8}
+              placeholder="Write your notes here..."
+              className={`${MODAL_FIELD} resize-y`}
+            />
+          </div>
+
+          <div>
+            <span className={MODAL_LABEL}>Attached PDF (optional)</span>
+            <PdfUploader value={fileUrl} onChange={setFileUrl} folder="notes" />
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-[8px] border-t border-border px-[24px] py-[16px]">
+          <ModalSecondary onClick={onCancel}>Cancel</ModalSecondary>
+          <ModalSubmit busy={saving} icon={Save}>
+            {note ? "Update note" : "Create note"}
+          </ModalSubmit>
+        </div>
+      </form>
+    );
+  }
+
+  // Compact: the class room's narrow notes panel (unchanged)
+  const labelClass = "block font-semibold text-muted-foreground text-[11px] mb-1";
+  const fieldClass =
+    "w-full rounded-xl border border-border bg-background focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 px-3 py-2 text-xs";
+  const buttonSize = "px-3 py-1.5 text-xs";
 
   return (
-    <form
-      onSubmit={submit}
-      className={compact ? "p-3 space-y-2.5" : "p-5 space-y-4"}
-    >
+    <form onSubmit={submit} className="p-3 space-y-2.5">
       {error && (
         <div className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
           <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" /> {error}
@@ -709,31 +810,12 @@ export function NoteEditorForm({
         />
       </div>
 
-      {/* In class the note is filed under the class's course */}
-      {!compact && (
-        <div>
-          <label className={labelClass}>Course (optional)</label>
-          <select
-            value={courseId}
-            onChange={(e) => setCourseId(e.target.value)}
-            className={fieldClass}
-          >
-            <option value="">No specific course</option>
-            {courses.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-
       <div>
         <label className={labelClass}>Notes (text)</label>
         <textarea
           value={content}
           onChange={(e) => setContent(e.target.value)}
-          rows={compact ? 5 : 8}
+          rows={5}
           placeholder="Write your notes here..."
           className={`${fieldClass} resize-y font-mono`}
         />
@@ -744,13 +826,7 @@ export function NoteEditorForm({
         <PdfUploader value={fileUrl} onChange={setFileUrl} folder="notes" />
       </div>
 
-      <div
-        className={
-          compact
-            ? "grid grid-cols-2 gap-2 pt-1"
-            : "flex justify-end gap-2 pt-2"
-        }
-      >
+      <div className="grid grid-cols-2 gap-2 pt-1">
         <button
           type="button"
           onClick={onCancel}
@@ -763,12 +839,8 @@ export function NoteEditorForm({
           disabled={saving}
           className={`inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-primary to-accent font-semibold text-primary-foreground shadow-md disabled:opacity-60 ${buttonSize}`}
         >
-          {saving ? (
-            <Loader2 className={compact ? "h-3.5 w-3.5 animate-spin" : "h-4 w-4 animate-spin"} />
-          ) : (
-            <Save className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
-          )}
-          {note ? "Update note" : compact ? "Save note" : "Create note"}
+          {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+          {note ? "Update note" : "Save note"}
         </button>
       </div>
     </form>
@@ -786,77 +858,60 @@ function NoteViewerModal({
   onEdit: () => void;
   onClose: () => void;
 }) {
+  const edited = noteEditedLabel(note);
   return (
-    <div
-      className="fixed inset-0 z-50 overflow-y-auto bg-foreground/40 backdrop-blur-sm animate-fade-in"
-      onClick={onClose}
-    >
-      <div className="flex min-h-full items-start sm:items-center justify-center p-4">
-        <div
-          onClick={(e) => e.stopPropagation()}
-          className="w-full max-w-2xl rounded-3xl border border-border bg-card shadow-2xl my-auto"
+    <NotesModalFrame
+      icon={StickyNote}
+      title={note.title}
+      sub={
+        <span className="flex flex-wrap items-center gap-x-[12px] gap-y-[2px]">
+          <span className="inline-flex items-center gap-[5px]">
+            <Calendar className="h-3.5 w-3.5" /> {formatNoteDate(note.createdAt)}
+            {edited && ` · ${edited}`}
+          </span>
+          {note.courseName && (
+            <span className="inline-flex items-center gap-[5px]">
+              <BookOpen className="h-3.5 w-3.5" /> {note.courseName}
+            </span>
+          )}
+        </span>
+      }
+      actions={
+        <button
+          type="button"
+          onClick={onEdit}
+          className="adm-badge inline-flex shrink-0 items-center gap-[6px] rounded-full px-[12px] py-[6px] text-[12.5px] font-semibold leading-[18px] text-primary transition-[filter,box-shadow]"
         >
-          <div className="sticky top-0 z-10 flex items-center justify-between p-5 border-b border-border bg-card">
-            <div className="min-w-0">
-              <h2 className="text-base font-bold truncate">{note.title}</h2>
-              <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
-                <span className="inline-flex items-center gap-1">
-                  <Calendar className="h-3 w-3" /> {formatNoteDate(note.createdAt)}
-                  {noteEditedLabel(note) && ` · ${noteEditedLabel(note)}`}
-                </span>
-                {note.courseName && (
-                  <span className="inline-flex items-center gap-1">
-                    <BookOpen className="h-3 w-3" /> {note.courseName}
-                  </span>
-                )}
-              </p>
-            </div>
-            <div className="flex items-center gap-1 shrink-0">
-              <button
-                onClick={onEdit}
-                className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-bold hover:bg-muted"
-              >
-                <Pencil className="h-3 w-3" /> Edit
-              </button>
-              <button
-                onClick={onClose}
-                className="grid h-9 w-9 place-items-center rounded-full hover:bg-muted"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
+          <Pencil className="h-3.5 w-3.5" /> Edit
+        </button>
+      }
+      onClose={onClose}
+    >
+      <div className="min-h-0 flex-1 space-y-[16px] overflow-y-auto px-[24px] py-[20px]">
+        {note.content ? (
+          <pre className="whitespace-pre-wrap font-sans text-[14px] leading-[22px]">{note.content}</pre>
+        ) : (
+          <p className="text-[13.5px] italic text-muted-foreground">(No text content)</p>
+        )}
 
-          <div className="p-5 space-y-4">
-            {note.content ? (
-              <pre className="text-sm whitespace-pre-wrap font-sans leading-relaxed">
-                {note.content}
-              </pre>
-            ) : (
-              <p className="text-sm text-muted-foreground italic">
-                (No text content)
-              </p>
-            )}
-
-            {note.fileUrl && (
-              <div className="flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 p-3">
-                <FileText className="h-4 w-4 text-primary shrink-0" />
-                <p className="text-sm font-semibold flex-1 truncate">
-                  {note.fileName || "Attached PDF"}
-                </p>
-                <button
-                  onClick={() =>
-                    onOpenPdf(note.fileUrl!, note.fileName || note.title)
-                  }
-                  className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-primary to-accent px-3 py-1.5 text-xs font-bold text-primary-foreground"
-                >
-                  <Eye className="h-3 w-3" /> View PDF
-                </button>
-              </div>
-            )}
+        {note.fileUrl && (
+          <div className="adm-tile flex items-center gap-[10px] rounded-xl border-[1px] border-border bg-background p-[12px]">
+            <span className="adm-icon grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+              <FileText className="h-4 w-4" />
+            </span>
+            <p className="min-w-0 flex-1 truncate text-[13.5px] font-semibold leading-[19px]">
+              {note.fileName || "Attached PDF"}
+            </p>
+            <button
+              type="button"
+              onClick={() => onOpenPdf(note.fileUrl!, note.fileName || note.title)}
+              className="inline-flex shrink-0 items-center gap-[6px] rounded-full bg-gradient-to-r from-primary to-accent px-[14px] py-[7px] text-[12.5px] font-semibold leading-[18px] text-primary-foreground shadow-md"
+            >
+              <Eye className="h-3.5 w-3.5" /> View PDF
+            </button>
           </div>
-        </div>
+        )}
       </div>
-    </div>
+    </NotesModalFrame>
   );
 }

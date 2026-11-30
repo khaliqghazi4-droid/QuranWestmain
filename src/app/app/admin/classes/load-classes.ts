@@ -11,7 +11,12 @@ const TRIAL_MINUTES = 30;
 // the next few weeks, plus free trials still in the trial list. Live classes
 // (started, not yet over) are included. `studentKey` narrows it to one
 // student: a user id, or "trial-<request id>" for someone still on a trial.
-export async function loadUpcomingClasses(now: number, studentKey?: string): Promise<AdminClass[]> {
+// `teacherId` narrows it to one teacher's classes (the teacher's own Classes page).
+export async function loadUpcomingClasses(
+  now: number,
+  studentKey?: string,
+  teacherId?: string
+): Promise<AdminClass[]> {
   const until = now + WEEKS_AHEAD * 7 * 24 * 60 * 60_000;
   const trialRequestId = studentKey?.startsWith("trial-") ? studentKey.slice("trial-".length) : null;
   const studentId = studentKey && !trialRequestId ? studentKey : null;
@@ -20,7 +25,10 @@ export async function loadUpcomingClasses(now: number, studentKey?: string): Pro
     trialRequestId
       ? []
       : prisma.bookingSlot.findMany({
-          where: studentId ? { enrollment: { studentId } } : undefined,
+          where: {
+            ...(studentId ? { enrollment: { studentId } } : {}),
+            ...(teacherId ? { teacherId } : {}),
+          },
           select: {
             id: true,
             dayOfWeek: true,
@@ -41,6 +49,7 @@ export async function loadUpcomingClasses(now: number, studentKey?: string): Pro
           where: {
             trialTime: { gte: new Date(now - TRIAL_MINUTES * 60_000), lte: new Date(until) },
             ...(trialRequestId ? { mongoEnrollmentId: trialRequestId } : {}),
+            ...(teacherId ? { teacherId } : {}),
           },
           select: {
             id: true,

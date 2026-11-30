@@ -1,5 +1,21 @@
 const BASE = "https://api.quran.com/api/v4";
 
+// English translation shown under each verse: Saheeh International. (131, The
+// Clear Quran, stopped coming back from the API, so no translation showed.)
+export const TRANSLATION_ID = 20;
+export const TRANSLATION_NAME = "Saheeh International";
+
+// A translation's text without its footnote markers (<sup foot_note=…>1</sup>)
+// or any other tags
+export function plainTranslation(html: string | undefined | null): string {
+  if (!html) return "";
+  return html
+    .replace(/<sup[^>]*>.*?<\/sup>/g, "")
+    .replace(/<[^>]*>/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export type Surah = {
   id: number;
   name_simple: string;
@@ -18,9 +34,15 @@ export type Verse = {
   verse_key: string;
   verse_number: number;
   text_uthmani: string;
+  // The same text in the King Fahd Complex (QPC) encoding the Uthmanic Hafs
+  // font is drawn for; text_uthmani in that font shows stray marks (۟ as a dot)
+  text_qpc_hafs?: string;
   text_indopak?: string;
   translations?: { id: number; resource_id: number; text: string }[];
   audio?: { url: string };
+  // Word by word (the end-of-verse number has char_type_name "end"), so the
+  // reader can light the word being recited; positions match the audio segments
+  words?: { position: number; char_type_name: string; text_qpc_hafs?: string }[];
 };
 
 export type RandomVerse = {
@@ -63,7 +85,7 @@ export async function getVersesByChapter(
 ): Promise<{ verses: Verse[]; pagination: { total_pages: number; current_page: number; total_records: number } } | null> {
   try {
     const res = await fetch(
-      `${BASE}/verses/by_chapter/${id}?language=en&translations=131&fields=text_uthmani&per_page=${perPage}&page=${page}&audio=7`,
+      `${BASE}/verses/by_chapter/${id}?language=en&translations=${TRANSLATION_ID}&fields=text_uthmani,text_qpc_hafs&per_page=${perPage}&page=${page}&audio=7&words=true&word_fields=text_qpc_hafs`,
       { next: { revalidate: 86400 } }
     );
     if (!res.ok) return null;
@@ -96,18 +118,43 @@ export async function getAllVersesByChapter(id: number): Promise<Verse[]> {
   return all;
 }
 
-// Full chapter recitation by a reciter (id 7 = Mishary Rashid Alafasy)
+// Where each verse sits in a chapter recitation, in milliseconds, and each of
+// its words: [word position, from, to]
+export type VerseTiming = { verse: number; from: number; to: number; words: [number, number, number][] };
+
+// Full chapter recitation by a reciter (id 7 = Mishary Rashid Alafasy), with
+// each verse's start and end in the file (`segments=true`), so the reader can
+// follow along: centre and highlight the verse being recited.
 export async function getChapterAudio(
   chapterId: number,
   recitationId = 7
-): Promise<string | null> {
+): Promise<{ url: string; timings: VerseTiming[] } | null> {
   try {
-    const res = await fetch(`${BASE}/chapter_recitations/${recitationId}/${chapterId}`, {
+    const res = await fetch(`${BASE}/chapter_recitations/${recitationId}/${chapterId}?segments=true`, {
       next: { revalidate: 86400 },
     });
     if (!res.ok) return null;
     const data = await res.json();
-    return data.audio_file?.audio_url ?? null;
+    const url: string | undefined = data.audio_file?.audio_url;
+    if (!url) return null;
+    const raw: {
+      verse_key?: string;
+      timestamp_from?: number;
+      timestamp_to?: number;
+      segments?: number[][];
+    }[] = data.audio_file?.timestamps ?? [];
+    const timings = raw
+      .map((t) => ({
+        verse: Number(t.verse_key?.split(":")[1]),
+        from: Number(t.timestamp_from),
+        to: Number(t.timestamp_to),
+        // some entries are stubs like [1]; only full [word, from, to] count
+        words: (t.segments ?? []).filter(
+          (seg): seg is [number, number, number] => seg.length === 3 && seg.every(Number.isFinite)
+        ),
+      }))
+      .filter((t) => t.verse > 0 && Number.isFinite(t.from) && Number.isFinite(t.to));
+    return { url, timings };
   } catch {
     return null;
   }
@@ -124,7 +171,7 @@ export function verseAudioUrl(rawUrl: string | undefined | null): string | null 
 export async function getRandomVerse(): Promise<RandomVerse | null> {
   try {
     const res = await fetch(
-      `${BASE}/verses/random?language=en&translations=131&fields=text_uthmani`,
+      `${BASE}/verses/random?language=en&translations=${TRANSLATION_ID}&fields=text_uthmani`,
       { next: { revalidate: 3600 } }
     );
     if (!res.ok) return null;
