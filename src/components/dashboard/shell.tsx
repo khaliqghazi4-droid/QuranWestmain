@@ -45,11 +45,14 @@ export function DashboardShell({
     });
   }
 
+  // Admin and student share the brand theme (colours + type); teacher keeps the original look
+  const branded = role === "admin" || role === "student";
+
   return (
-    // admin-brand: the website's navy, gold and cream for the admin, light mode only (globals.css)
-    <div className={cn("admin-dashboard h-screen overflow-hidden flex bg-background", role === "admin" && "admin-brand")}>
-      {/* Admin, both themes: a faint, slowed-down video of the Quran on its rehal behind everything */}
-      {role === "admin" && <VideoBackdrop />}
+    // admin-brand: the website's navy, gold and cream (globals.css)
+    <div className={cn("admin-dashboard h-screen overflow-hidden flex bg-background", branded && "admin-brand")}>
+      {/* Both themes: a faint, slowed-down video of the Quran on its rehal behind everything */}
+      {branded && <VideoBackdrop />}
       <Sidebar
         role={role}
         open={sidebarOpen}
@@ -66,7 +69,10 @@ export function DashboardShell({
         <main
           className={cn(
             "flex-1 min-h-0 overflow-x-hidden animate-fade-in",
-            fullBleed ? "flex flex-col overflow-y-hidden" : "overflow-y-auto px-[16px] py-[24px]"
+            fullBleed ? "flex flex-col overflow-y-hidden" : "overflow-y-auto px-[16px] py-[24px]",
+            // Student: every page takes the admin's black-and-gold dark mode at once
+            // (admin opts in page by page; the class room stays out, as on admin)
+            role === "student" && !fullBleed && "adm-night"
           )}
         >
           {children}

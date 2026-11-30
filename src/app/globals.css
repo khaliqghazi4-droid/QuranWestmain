@@ -429,7 +429,8 @@ html:not(.dark) .admin-brand .adm-sidebar {
   background-color: transparent;
   border-color: transparent;
 }
-html:not(.dark) .admin-brand .adm-sidebar > nav {
+html:not(.dark) .admin-brand .adm-sidebar > nav,
+html:not(.dark) .admin-brand .adm-sidebar > div:not(.adm-sidebar-top) {
   background-color: var(--adm-navy);
 }
 html:not(.dark) .admin-brand .adm-sidebar .border {

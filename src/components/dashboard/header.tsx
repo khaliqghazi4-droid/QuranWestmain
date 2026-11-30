@@ -45,7 +45,9 @@ export function DashboardHeader({ onMenuClick, role }: { onMenuClick: () => void
   const initials = name === "—" ? "•" : initialsOf(name);
   // Admin header: today's date on the left, search moved to the right.
   // Teacher and student headers keep the search on the left for now.
-  const isAdmin = role === "admin";
+  // Student shares the admin header layout (date left, search right, account menu)
+  const isAdmin = role === "admin" || role === "student";
+  const settingsHref = role === "student" ? "/app/student/profile" : "/app/admin/settings";
 
   // Set after mount so the server render (UTC) and the browser never disagree
   const [today, setToday] = React.useState("");
@@ -250,13 +252,13 @@ export function DashboardHeader({ onMenuClick, role }: { onMenuClick: () => void
                   className="absolute right-0 top-10 w-44 rounded-xl border border-border bg-card p-1 shadow-xl z-50"
                 >
                   <Link
-                    href="/app/admin/settings"
+                    href={settingsHref}
                     role="menuitem"
                     onClick={() => setProfileOpen(false)}
                     className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium hover:bg-muted transition-colors"
                   >
                     <Settings className="h-4 w-4" />
-                    Settings
+                    {role === "student" ? "Profile" : "Settings"}
                   </Link>
                   <button
                     type="button"
