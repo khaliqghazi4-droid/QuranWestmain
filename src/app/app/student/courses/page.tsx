@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getStudentViewer } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/dashboard/page-header";
-import { BookOpen, Filter } from "lucide-react";
+import { BookMarked, BookOpen } from "lucide-react";
 import { CoursesList } from "./courses-list";
 
 export const revalidate = 30;
@@ -38,7 +38,7 @@ export default async function StudentCourses() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <PageHeader
         title="My Courses"
         description={
@@ -49,25 +49,26 @@ export default async function StudentCourses() {
         action={
           <Link
             href="/app/student/catalog"
-            className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-primary to-accent px-4 py-2 text-sm font-semibold text-primary-foreground shadow-md"
+            // Same as the admin's "Add Course" button
+            className="inline-flex items-center gap-[8px] rounded-full bg-gradient-to-r from-primary to-accent px-[18px] py-[10px] text-[13.5px] font-semibold leading-[18px] text-primary-foreground shadow-md transition-all hover:-translate-y-px hover:shadow-[0_12px_24px_-10px_rgb(11_26_55/0.6)]"
           >
-            <Filter className="h-4 w-4" /> Browse Catalog
+            <BookMarked className="h-4 w-4" /> Browse Catalog
           </Link>
         }
       />
 
       {enrollments.length === 0 ? (
-        <div className="rounded-2xl border-2 border-dashed border-border bg-card/50 p-12 text-center">
-          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary">
-            <BookOpen className="h-7 w-7" />
+        <div className="adm-glass rounded-xl border border-border bg-card px-[16px] py-[40px] text-center">
+          <div className="adm-icon mx-auto grid h-12 w-12 place-items-center rounded-lg bg-primary/10 text-primary">
+            <BookOpen className="h-6 w-6" />
           </div>
-          <h3 className="mt-4 text-base font-bold">No courses yet</h3>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h3 className="mt-[12px] text-[15px] font-bold">No courses yet</h3>
+          <p className="mt-[4px] text-[12px] text-muted-foreground">
             Explore our course catalog and enroll to start learning
           </p>
           <Link
             href="/app/student/catalog"
-            className="mt-4 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-primary to-accent px-5 py-2 text-sm font-semibold text-primary-foreground shadow-md hover:shadow-lg"
+            className="adm-badge mt-[14px] inline-flex items-center gap-[6px] rounded-full px-[14px] py-[6px] text-[12px] font-semibold text-primary hover:text-accent transition-[filter,box-shadow]"
           >
             Browse Catalog
           </Link>

@@ -2,8 +2,9 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Search, Mail, MessageSquare, Users, Loader2, Edit3, Check } from "lucide-react";
+import { Search, Mail, MessageSquare, Users, Loader2, Edit3, Check, BookOpen } from "lucide-react";
 import { Avatar } from "@/components/avatar";
+import { HifzModal } from "@/components/teacher/hifz-modal";
 
 type Enrollment = {
   id: string;
@@ -28,6 +29,8 @@ export function StudentsManager({ initialStudents }: { initialStudents: Student[
   const [editing, setEditing] = React.useState<string | null>(null); // enrollment id
   const [editValue, setEditValue] = React.useState(0);
   const [saving, setSaving] = React.useState(false);
+  // Student whose hifz pop-up is open
+  const [hifzFor, setHifzFor] = React.useState<{ id: string; name: string } | null>(null);
 
   const filtered = students.filter((s) => {
     const q = query.toLowerCase();
@@ -175,6 +178,14 @@ export function StudentsManager({ initialStudents }: { initialStudents: Student[
                   })}
                 </p>
                 <div className="flex items-center gap-1">
+                  {/* Mark the surahs this student is learning / has memorized */}
+                  <button
+                    onClick={() => setHifzFor({ id: s.id, name: s.name })}
+                    className="mr-[4px] inline-flex items-center gap-[6px] rounded-full bg-gradient-to-r from-primary to-accent px-[12px] py-[6px] text-[12px] font-semibold leading-[16px] text-primary-foreground shadow-sm transition-shadow hover:shadow-md"
+                    title="Mark surahs learning / memorized"
+                  >
+                    <BookOpen className="h-3.5 w-3.5" /> Hifz
+                  </button>
                   <button
                     className="grid h-8 w-8 place-items-center rounded-full hover:bg-muted"
                     title="Message"
@@ -194,6 +205,10 @@ export function StudentsManager({ initialStudents }: { initialStudents: Student[
           );
         })}
       </div>
+
+      {hifzFor && (
+        <HifzModal studentId={hifzFor.id} studentName={hifzFor.name} onClose={() => setHifzFor(null)} />
+      )}
 
       {filtered.length === 0 && (
         <div className="rounded-2xl border-2 border-dashed border-border bg-card/50 p-12 text-center">

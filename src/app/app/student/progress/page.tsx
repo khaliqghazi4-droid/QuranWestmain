@@ -1,147 +1,238 @@
+import { getStudentViewer } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/dashboard/page-header";
-import { Trophy, BookMarked, TrendingUp, Award, Target, Flame } from "lucide-react";
+import {
+  Trophy,
+  BookMarked,
+  TrendingUp,
+  Target,
+  Flame,
+  GraduationCap,
+  BookOpen,
+  Star,
+  Crown,
+  CalendarCheck,
+  Lock,
+} from "lucide-react";
+import { StatTiles } from "@/components/admin/stat-tiles";
+import { Empty, ReportCard } from "@/components/admin/student-report";
+import { IconBadge } from "@/components/dashboard/icon-badge";
+import { SURAHS, SURAH_COUNT } from "@/lib/surahs";
 
-const milestones = [
-  { surah: "Al-Fatiha", status: "complete", date: "Dec 5, 2025" },
-  { surah: "Al-Baqarah (Part)", status: "complete", date: "Dec 18, 2025" },
-  { surah: "An-Naas", status: "complete", date: "Dec 22, 2025" },
-  { surah: "Al-Falaq", status: "complete", date: "Dec 24, 2025" },
-  { surah: "Al-Ikhlas", status: "complete", date: "Dec 28, 2025" },
-  { surah: "Al-Masad", status: "complete", date: "Jan 2, 2026" },
-  { surah: "An-Nasr", status: "complete", date: "Jan 5, 2026" },
-  { surah: "Al-Kafirun", status: "complete", date: "Jan 7, 2026" },
-  { surah: "Al-Kawthar", status: "complete", date: "Jan 9, 2026" },
-  { surah: "Al-Maun", status: "complete", date: "Jan 11, 2026" },
-  { surah: "Quraysh", status: "complete", date: "Jan 12, 2026" },
-  { surah: "Al-Fil", status: "complete", date: "Jan 13, 2026" },
-  { surah: "Al-Humazah", status: "in-progress", date: "—" },
-];
+export const dynamic = "force-dynamic";
 
-const badges = [
-  { name: "First Lesson", icon: "🎓", earned: true },
-  { name: "Week Warrior", icon: "🔥", earned: true },
-  { name: "Hifz Beginner", icon: "📖", earned: true },
-  { name: "Consistent Learner", icon: "⭐", earned: true },
-  { name: "Tajweed Pro", icon: "🏆", earned: false },
-  { name: "Surah Master", icon: "👑", earned: false },
-];
+const TOTAL_AYAT = SURAHS.reduce((sum, s) => sum + s.verses, 0); // 6236
 
-export default function StudentProgress() {
+const fmtDate = (d: Date) =>
+  d.toLocaleDateString("en-US", { timeZone: "Asia/Karachi", month: "short", day: "numeric", year: "numeric" });
+
+export default async function StudentProgress() {
+  const viewer = await getStudentViewer();
+  if (!viewer) return null;
+
+  // All real: surahs the teacher marked (SurahProgress), lessons completed,
+  // attendance the teacher marked (BookingAttendance) and course progress
+  const [surahRows, lessonsCompleted, marks, enrollments] = await Promise.all([
+    prisma.surahProgress.findMany({
+      where: { studentId: viewer.id },
+      select: { surah: true, status: true, memorizedAt: true, updatedAt: true },
+    }),
+    prisma.lessonCompletion.count({ where: { studentId: viewer.id } }),
+    prisma.bookingAttendance.findMany({
+      where: { studentId: viewer.id },
+      orderBy: { date: "desc" },
+      select: { status: true },
+    }),
+    prisma.enrollment.findMany({
+      where: { studentId: viewer.id },
+      orderBy: { startedAt: "desc" },
+      select: { id: true, progress: true, course: { select: { name: true, level: true } } },
+    }),
+  ]);
+
+  const memorized = surahRows
+    .filter((r) => r.status === "MEMORIZED")
+    .sort((a, b) => (b.memorizedAt?.getTime() ?? 0) - (a.memorizedAt?.getTime() ?? 0));
+  const learning = surahRows.filter((r) => r.status === "LEARNING").sort((a, b) => a.surah - b.surah);
+  const journey = [...learning, ...memorized];
+  const ayatMemorized = memorized.reduce((sum, r) => sum + (SURAHS[r.surah - 1]?.verses ?? 0), 0);
+
+  const attended = marks.filter((m) => m.status !== "ABSENT").length;
+  // Classes attended in a row, counting back from the latest mark
+  let streak = 0;
+  for (const m of marks) {
+    if (m.status === "ABSENT") break;
+    streak++;
+  }
+  const avgProgress = enrollments.length
+    ? Math.round(enrollments.reduce((sum, e) => sum + e.progress, 0) / enrollments.length)
+    : null;
+
+  const badges = [
+    { name: "First Lesson", hint: "Complete your first lesson", icon: GraduationCap, earned: lessonsCompleted >= 1 },
+    { name: "Week Warrior", hint: "Attend 4 classes in a row", icon: Flame, earned: streak >= 4 },
+    { name: "Hifz Beginner", hint: "Memorize your first surah", icon: BookOpen, earned: memorized.length >= 1 },
+    { name: "Consistent Learner", hint: "Attend 10 classes", icon: Star, earned: attended >= 10 },
+    {
+      name: "Tajweed Pro",
+      hint: "Finish a Tajweed course",
+      icon: Trophy,
+      earned: enrollments.some((e) => /tajweed/i.test(e.course.name) && e.progress >= 100),
+    },
+    { name: "Surah Master", hint: "Memorize 10 surahs", icon: Crown, earned: memorized.length >= 10 },
+  ];
+  const earned = badges.filter((b) => b.earned).length;
+
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="My Progress"
-        description="Track your Quran learning journey and achievements"
+    <div className="space-y-5">
+      <PageHeader title="My Progress" description="Track your Quran learning journey and achievements" />
+
+      {/* The admin's stat tiles: the first is the hero (navy, gold in dark mode) */}
+      <StatTiles
+        stats={[
+          { icon: Trophy, label: `Surahs memorized of ${SURAH_COUNT}`, value: String(memorized.length) },
+          { icon: BookMarked, label: "Lessons completed", value: String(lessonsCompleted) },
+          { icon: CalendarCheck, label: streak > 1 ? `Classes attended · ${streak} in a row` : "Classes attended", value: String(attended) },
+          { icon: Target, label: "Course progress", value: avgProgress === null ? "—" : `${avgProgress}%` },
+        ]}
       />
 
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          { icon: Trophy, label: "Surahs Memorized", value: "12", trend: "+2 this week" },
-          { icon: BookMarked, label: "Lessons Completed", value: "47", trend: "Avg 5/week" },
-          { icon: Flame, label: "Current Streak", value: "23", trend: "Days in a row" },
-          { icon: Target, label: "Goal Progress", value: "78%", trend: "On track" },
-        ].map((s) => (
-          <div key={s.label} className="rounded-2xl border border-border bg-card p-5">
-            <div className="grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br from-primary/15 to-accent/15 text-primary">
-              <s.icon className="h-5 w-5" />
-            </div>
-            <p className="mt-3 text-2xl font-bold">{s.value}</p>
-            <p className="text-xs text-muted-foreground">{s.label}</p>
-            <p className="text-[11px] text-primary mt-2 font-medium">{s.trend}</p>
-          </div>
-        ))}
-      </div>
-
-      <div className="grid lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 rounded-2xl border border-border bg-card p-6">
-          <div className="flex items-center justify-between mb-5">
-            <div>
-              <h2 className="text-lg font-bold">Hifz Journey</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Surahs memorized so far
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="text-xs text-muted-foreground">Total</p>
-              <p className="text-lg font-bold text-primary">12 Surahs</p>
-            </div>
-          </div>
-
-          <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-2">
-            {milestones.map((m, i) => (
-              <div
-                key={i}
-                className={`flex items-center gap-3 rounded-xl border p-3 transition-all ${
-                  m.status === "complete"
-                    ? "border-primary/30 bg-primary/5"
-                    : "border-dashed border-[hsl(var(--gold))]/40 bg-[hsl(var(--gold)/0.05)]"
-                }`}
-              >
-                <div
-                  className={`grid h-9 w-9 place-items-center rounded-full font-bold text-xs shrink-0 ${
-                    m.status === "complete"
-                      ? "bg-gradient-to-br from-primary to-accent text-primary-foreground"
-                      : "bg-[hsl(var(--gold))] text-[hsl(220_32%_10%)]"
-                  }`}
-                >
-                  {i + 1}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold">{m.surah}</p>
-                  <p className="text-[11px] text-muted-foreground">
-                    {m.status === "complete" ? `Memorized · ${m.date}` : "In Progress"}
+      <div className="grid gap-[16px] lg:grid-cols-3">
+        {/* Hifz journey: what the teacher has marked, learning first, then newest memorized */}
+        <ReportCard
+          title="Hifz journey"
+          count={memorized.length}
+          className="lg:col-span-2"
+          action={<span className="text-[12px] leading-[16px] text-muted-foreground">Marked by your teacher</span>}
+        >
+          {journey.length === 0 ? (
+            <Empty icon={BookOpen}>No surahs marked yet. Your teacher marks each surah as you learn and memorize it.</Empty>
+          ) : (
+            <div className="px-[20px] pb-[20px]">
+              {/* How far through the Quran */}
+              <div className="adm-tile mb-[12px] rounded-xl border-[1px] border-border bg-background/60 p-[14px]">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-[12px]">
+                  <p className="text-[13px] leading-[19px]">
+                    <span className="text-[20px] font-bold leading-[26px] tabular-nums">{memorized.length}</span>
+                    <span className="text-muted-foreground"> of {SURAH_COUNT} surahs</span>
+                  </p>
+                  <p className="text-[12px] leading-[17px] text-muted-foreground tabular-nums">
+                    {ayatMemorized.toLocaleString()} of {TOTAL_AYAT.toLocaleString()} ayat
                   </p>
                 </div>
-                {m.status === "complete" && (
-                  <Trophy className="h-4 w-4 text-[hsl(var(--gold))] shrink-0" />
-                )}
+                <div className="adm-track mt-[10px] h-2 overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-primary to-accent"
+                    style={{ width: `${Math.max(ayatMemorized > 0 ? 1 : 0, (ayatMemorized / TOTAL_AYAT) * 100)}%` }}
+                  />
+                </div>
               </div>
-            ))}
-          </div>
-        </div>
 
-        <div className="space-y-6">
-          <div className="rounded-2xl border border-border bg-card p-6">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[hsl(var(--gold))] to-amber-500 text-[hsl(220_32%_10%)]">
-                <Award className="h-5 w-5" />
-              </div>
-              <h2 className="text-lg font-bold">Badges</h2>
+              <ul className="scroller adm-rows max-h-[420px] divide-y divide-border overflow-y-auto rounded-xl border-[1px] border-border">
+                {journey.map((r, i) => {
+                  const done = r.status === "MEMORIZED";
+                  const s = SURAHS[r.surah - 1];
+                  return (
+                    <li
+                      key={r.surah}
+                      className="flex items-center gap-[12px] px-[14px] py-[10px] stagger-item"
+                      style={{ animationDelay: `${Math.min(i * 30, 300)}ms` }}
+                    >
+                      <span
+                        className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg text-[14px] font-bold leading-[18px] tabular-nums ${
+                          done
+                            ? "adm-icon bg-gradient-to-br from-primary/15 to-accent/15 text-primary"
+                            : "adm-dashed border-[1px] border-dashed border-border text-muted-foreground"
+                        }`}
+                        title={`Surah ${r.surah}`}
+                      >
+                        {r.surah}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[13.5px] font-semibold leading-[19px]">{s?.name ?? `Surah ${r.surah}`}</p>
+                        <p className="truncate text-[12px] leading-[17px] text-muted-foreground">
+                          {done && r.memorizedAt ? `Memorized · ${fmtDate(r.memorizedAt)}` : "Learning now"}
+                          {s && ` · ${s.verses} ayat`}
+                        </p>
+                      </div>
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-[4px] rounded-full px-[9px] py-[2px] text-[11.5px] font-bold leading-[17px] ${
+                          done ? "bg-emerald-500/10 text-emerald-600" : "bg-amber-500/15 text-amber-600"
+                        }`}
+                      >
+                        {done ? <Trophy className="h-3 w-3" /> : <TrendingUp className="h-3 w-3" />}
+                        {done ? "Memorized" : "In progress"}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
-            <div className="grid grid-cols-3 gap-3">
+          )}
+        </ReportCard>
+
+        <div className="space-y-[16px]">
+          {/* Badges, earned from real progress; the rest faded and locked with how to get them */}
+          <ReportCard
+            title="Badges"
+            count={earned}
+            action={<span className="text-[12px] leading-[16px] text-muted-foreground">{earned} of {badges.length} earned</span>}
+          >
+            <div className="grid grid-cols-3 gap-[8px] px-[20px] pb-[20px]">
               {badges.map((b) => (
                 <div
                   key={b.name}
-                  className={`flex flex-col items-center gap-2 rounded-xl border p-3 text-center transition-all ${
-                    b.earned
-                      ? "border-primary/30 bg-primary/5"
-                      : "border-border bg-muted/30 opacity-50"
+                  className={`flex flex-col items-center gap-[6px] rounded-xl border-[1px] px-[6px] py-[12px] text-center ${
+                    b.earned ? "adm-tile border-border bg-background/60" : "adm-dashed border-dashed border-border"
                   }`}
+                  title={b.earned ? `Earned · ${b.hint}` : `To earn: ${b.hint}`}
                 >
-                  <span className="text-2xl">{b.icon}</span>
-                  <p className="text-[10px] font-semibold leading-tight">{b.name}</p>
+                  <span className={`relative ${b.earned ? "" : "opacity-[0.5]"}`}>
+                    <IconBadge icon={b.icon} size={36} className="rounded-xl" />
+                    {!b.earned && (
+                      <span className="absolute -bottom-[4px] -right-[4px] grid h-[16px] w-[16px] place-items-center rounded-full bg-muted text-muted-foreground ring-2 ring-card">
+                        <Lock className="h-2.5 w-2.5" />
+                      </span>
+                    )}
+                  </span>
+                  <p className={`text-[11px] font-semibold leading-[14px] ${b.earned ? "" : "opacity-[0.6]"}`}>{b.name}</p>
+                  <p className="text-[10px] leading-[13px] text-muted-foreground">{b.earned ? "Earned" : b.hint}</p>
                 </div>
               ))}
             </div>
-          </div>
+          </ReportCard>
 
-          <div className="rounded-2xl border border-border bg-gradient-to-br from-primary/5 to-accent/5 p-6">
-            <div className="flex items-center gap-3 mb-3">
-              <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-primary to-accent text-primary-foreground">
-                <TrendingUp className="h-5 w-5" />
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">Monthly Goal</p>
-                <h3 className="text-sm font-bold">Memorize 4 more Surahs</h3>
-              </div>
-            </div>
-            <div className="h-2.5 rounded-full bg-muted overflow-hidden">
-              <div className="h-full w-[50%] rounded-full bg-gradient-to-r from-primary to-accent" />
-            </div>
-            <p className="mt-2 text-xs text-muted-foreground">
-              <span className="font-semibold text-foreground">2 of 4</span> completed · 15 days left
-            </p>
-          </div>
+          {/* Course progress (Enrollment.progress, set as lessons are completed) */}
+          <ReportCard title="Course progress" count={enrollments.length}>
+            {enrollments.length === 0 ? (
+              <Empty icon={GraduationCap}>Not enrolled in any course yet.</Empty>
+            ) : (
+              <ul className="space-y-[12px] px-[20px] pb-[20px]">
+                {enrollments.map((e) => (
+                  <li key={e.id}>
+                    <div className="mb-[6px] flex items-center justify-between gap-[8px]">
+                      <span className="inline-flex min-w-0 items-center gap-[8px]">
+                        <IconBadge icon={BookOpen} size={22} />
+                        <span className="min-w-0">
+                          <span className="block truncate text-[13px] font-semibold leading-[18px]">{e.course.name}</span>
+                          <span className="block text-[11px] leading-[15px] text-muted-foreground">
+                            {e.course.level.toLowerCase().replace(/\b\w/g, (ch) => ch.toUpperCase())}
+                          </span>
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-[13px] font-bold leading-[18px] tabular-nums">{e.progress}%</span>
+                    </div>
+                    <div className="adm-track h-2 overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-primary to-accent"
+                        style={{ width: `${e.progress}%` }}
+                      />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </ReportCard>
         </div>
       </div>
     </div>

@@ -54,7 +54,7 @@ export default function AdminLoading() {
             <h2 className="text-sm font-bold">Quick Actions</h2>
           </div>
           <div className="space-y-2">
-            {["📚 Add a new course", "👨‍🏫 Invite a teacher", "🎓 View all students"].map((t) => (
+            {["Add a new course", "Invite a teacher", "View all students"].map((t) => (
               <div key={t} className="adm-tile rounded-xl border border-border bg-background p-2">
                 <p className="text-xs font-medium">{t}</p>
               </div>

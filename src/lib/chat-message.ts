@@ -91,8 +91,8 @@ export function messagePreview(m: {
 }): string {
   if (m.deleted || m.deletedAt) return "This message was deleted";
   if (m.content) return m.content;
-  if (m.attachmentType === "image") return "📷 Photo";
-  if (m.attachmentType === "voice") return "🎤 Voice message";
-  if (m.attachmentType === "file") return "📄 File";
+  if (m.attachmentType === "image") return "Photo";
+  if (m.attachmentType === "voice") return "Voice message";
+  if (m.attachmentType === "file") return "File";
   return "";
 }

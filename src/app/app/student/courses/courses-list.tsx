@@ -4,14 +4,15 @@ import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
+  ArrowRight,
   Clock,
   PlayCircle,
   ChevronDown,
-  ChevronUp,
   BookOpen,
   User,
   CheckCircle2,
 } from "lucide-react";
+import { IconBadge } from "@/components/dashboard/icon-badge";
 import { LessonsList } from "./[id]/lessons-list";
 
 // Each enrollment hands its full lesson list (with the student's per-lesson
@@ -53,65 +54,63 @@ export function CoursesList({ enrollments }: { enrollments: Enrollment[] }) {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {enrollments.map((e, i) => {
         const c = e.course;
         const isOpen = openId === e.id;
         const completedCount = c.lessons.filter((l) => l.completed).length;
         const tag =
           e.progress >= 80 ? "Almost Done" : e.progress > 0 ? "In Progress" : "Just Started";
-        const tagColor =
-          e.progress >= 80
-            ? "bg-[hsl(var(--gold))] text-[hsl(220_32%_10%)]"
-            : "bg-primary text-primary-foreground";
         return (
           <div
             key={e.id}
-            className="overflow-hidden rounded-2xl border border-border bg-card hover:border-primary/40 transition-colors stagger-item"
+            // Admin card style: glass card, cover tile, pills, gradient detail icons
+            className="adm-glass group overflow-hidden rounded-xl border border-border bg-card hover:border-primary/40 transition-colors stagger-item"
             style={{ animationDelay: `${i * 60}ms` }}
           >
             {/* Header — clickable to expand / collapse */}
             <button
               type="button"
               onClick={() => setOpenId(isOpen ? null : e.id)}
-              className="w-full flex items-center gap-4 p-4 text-left hover:bg-muted/30 transition-colors"
+              aria-expanded={isOpen}
+              className="w-full flex items-center gap-[14px] p-[12px] text-left"
             >
               {c.image ? (
-                <div className="relative h-20 w-28 sm:h-24 sm:w-32 shrink-0 overflow-hidden rounded-xl">
+                <div className="relative h-[72px] w-[104px] sm:h-[84px] sm:w-[124px] shrink-0 overflow-hidden rounded-lg">
                   <Image
                     src={c.image}
                     alt={c.name}
                     fill
-                    sizes="(min-width: 640px) 128px, 112px"
+                    sizes="(min-width: 640px) 124px, 104px"
                     className="object-cover"
                   />
                 </div>
               ) : (
-                <div className="grid h-20 w-28 sm:h-24 sm:w-32 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-primary/15 to-accent/15 text-primary">
+                <div className="adm-cover relative grid h-[72px] w-[104px] sm:h-[84px] sm:w-[124px] shrink-0 place-items-center overflow-hidden rounded-lg bg-gradient-to-br from-primary via-accent to-primary text-white">
                   <BookOpen className="h-6 w-6" />
                 </div>
               )}
 
               <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-base font-bold tracking-tight truncate">
+                <div className="flex items-center gap-[8px] flex-wrap">
+                  <h3 className="text-[15px] font-bold leading-snug tracking-tight truncate">
                     {c.name}
                   </h3>
-                  <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${tagColor}`}>
+                  <span className="adm-badge rounded-full bg-primary px-[8px] py-[2px] text-[10px] font-bold text-primary-foreground">
                     {tag}
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold">
+                  <span className="adm-chip rounded-full bg-primary/10 px-[8px] py-[2px] text-[10px] font-bold text-primary">
                     {c.level}
                   </span>
                 </div>
-                <div className="mt-1 flex items-center gap-3 text-[11px] text-muted-foreground flex-wrap">
+                <div className="mt-[6px] flex items-center gap-x-[14px] gap-y-[4px] text-[11px] text-muted-foreground flex-wrap">
                   {c.teacherName && (
-                    <span className="inline-flex items-center gap-1">
-                      <User className="h-3 w-3" /> {c.teacherName}
+                    <span className="inline-flex items-center gap-[6px]">
+                      <IconBadge icon={User} size={18} /> {c.teacherName}
                     </span>
                   )}
-                  <span className="inline-flex items-center gap-1">
-                    <BookOpen className="h-3 w-3" /> {c.lessons.length}{" "}
+                  <span className="inline-flex items-center gap-[6px]">
+                    <IconBadge icon={BookOpen} size={18} /> {c.lessons.length}{" "}
                     {c.lessons.length === 1 ? "lesson" : "lessons"}
                     {completedCount > 0 && (
                       <span className="inline-flex items-center gap-0.5 text-emerald-600 font-semibold ml-1">
@@ -119,17 +118,17 @@ export function CoursesList({ enrollments }: { enrollments: Enrollment[] }) {
                       </span>
                     )}
                   </span>
-                  <span className="inline-flex items-center gap-1">
-                    <Clock className="h-3 w-3" /> {c.classDuration} min/class
+                  <span className="inline-flex items-center gap-[6px]">
+                    <IconBadge icon={Clock} size={18} /> {c.classDuration} min/class
                   </span>
                 </div>
 
-                <div className="mt-2.5">
-                  <div className="flex items-center justify-between mb-1 text-[10px]">
+                <div className="mt-[10px]">
+                  <div className="flex items-center justify-between mb-[4px] text-[10px]">
                     <span className="text-muted-foreground font-semibold">Progress</span>
                     <span className="font-bold">{e.progress}%</span>
                   </div>
-                  <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+                  <div className="adm-track h-1.5 rounded-full bg-muted overflow-hidden">
                     <div
                       className="h-full rounded-full bg-gradient-to-r from-primary to-accent transition-all duration-700"
                       style={{ width: `${e.progress}%` }}
@@ -138,58 +137,56 @@ export function CoursesList({ enrollments }: { enrollments: Enrollment[] }) {
                 </div>
               </div>
 
-              <div className="hidden sm:flex flex-col items-end gap-2 shrink-0">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-primary to-accent px-3 py-1.5 text-[11px] font-bold text-primary-foreground shadow-sm">
+              <div className="hidden sm:flex items-center gap-[8px] shrink-0 self-start">
+                <span className="adm-badge inline-flex items-center gap-[6px] rounded-full bg-gradient-to-r from-primary to-accent px-[12px] py-[6px] text-[11px] font-bold text-primary-foreground">
                   <PlayCircle className="h-3.5 w-3.5" />
                   {isOpen ? "Hide Lessons" : "Show Lessons"}
                 </span>
-                {isOpen ? (
-                  <ChevronUp className="h-4 w-4 text-muted-foreground" />
-                ) : (
-                  <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                )}
+                <span className="adm-arrow relative grid h-7 w-7 place-items-center rounded-full bg-muted text-muted-foreground">
+                  <ChevronDown className={`h-4 w-4 transition-transform duration-300 ${isOpen ? "rotate-180" : ""}`} />
+                </span>
               </div>
-              <div className="sm:hidden grid h-9 w-9 place-items-center rounded-full border border-border shrink-0">
-                {isOpen ? (
-                  <ChevronUp className="h-4 w-4" />
-                ) : (
-                  <ChevronDown className="h-4 w-4" />
-                )}
-              </div>
+              <span className="adm-arrow relative sm:hidden grid h-8 w-8 place-items-center rounded-full bg-muted text-muted-foreground shrink-0">
+                <ChevronDown className={`h-4 w-4 transition-transform duration-300 ${isOpen ? "rotate-180" : ""}`} />
+              </span>
             </button>
 
             {/* Expanded body — embedded LessonsList. We pre-key on the
                 lessons identity so toggling open ↔ closed keeps internal
                 lesson UI state (which lesson is open, etc.) sensible. */}
             {isOpen && (
-              <div className="border-t border-border p-4 sm:p-6 bg-background/40">
-                {c.lessons.length === 0 ? (
-                  <div className="text-center py-8">
-                    <BookOpen className="mx-auto h-10 w-10 text-muted-foreground/30" />
-                    <p className="mt-3 text-sm font-semibold">
-                      No lessons published yet
-                    </p>
-                    <p className="mt-1 text-xs text-muted-foreground max-w-md mx-auto">
-                      Your teacher will add lesson material here as the course
-                      progresses.
-                    </p>
-                  </div>
-                ) : (
-                  <>
-                    <div className="mb-4 flex items-center justify-between gap-2 flex-wrap">
-                      <p className="text-sm font-bold inline-flex items-center gap-1.5">
-                        <BookOpen className="h-4 w-4 text-primary" /> Course Lessons
+              <div className="px-[12px] pb-[12px]">
+                <div className="adm-tile rounded-lg border border-border bg-background p-[16px]">
+                  {c.lessons.length === 0 ? (
+                    <div className="flex flex-col items-center py-[16px] text-center">
+                      <div className="adm-icon grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
+                        <BookOpen className="h-5 w-5" />
+                      </div>
+                      <p className="mt-[10px] text-[13px] font-semibold">
+                        No lessons published yet
                       </p>
-                      <Link
-                        href={`/app/student/courses/${c.id}`}
-                        className="text-[11px] text-primary font-semibold hover:underline"
-                      >
-                        Open full course →
-                      </Link>
+                      <p className="mt-[2px] text-[11px] text-muted-foreground max-w-md mx-auto">
+                        Your teacher will add lesson material here as the course
+                        progresses.
+                      </p>
                     </div>
-                    <LessonsList lessons={c.lessons} />
-                  </>
-                )}
+                  ) : (
+                    <>
+                      <div className="mb-[12px] flex items-center justify-between gap-2 flex-wrap">
+                        <h4 className="inline-flex items-center gap-[8px] text-[13px] font-bold">
+                          <IconBadge icon={BookOpen} size={22} /> Course Lessons
+                        </h4>
+                        <Link
+                          href={`/app/student/courses/${c.id}`}
+                          className="adm-badge inline-flex items-center gap-[4px] rounded-full px-[10px] py-[4px] text-[11px] font-semibold text-primary hover:text-accent transition-[filter,box-shadow]"
+                        >
+                          Open full course <ArrowRight className="h-3 w-3" />
+                        </Link>
+                      </div>
+                      <LessonsList lessons={c.lessons} />
+                    </>
+                  )}
+                </div>
               </div>
             )}
           </div>

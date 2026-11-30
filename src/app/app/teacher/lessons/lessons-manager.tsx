@@ -20,6 +20,7 @@ import {
   Eye,
   EyeOff,
   CheckCircle2,
+  AlertTriangle,
 } from "lucide-react";
 import { PdfUploader } from "@/components/pdf-uploader";
 import { PdfViewer } from "@/components/pdf-viewer";
@@ -239,7 +240,8 @@ export function LessonsManager({
                     </div>
                   ) : (
                     <p className="mt-1.5 text-[10px] text-destructive italic">
-                      ⚠ Not assigned to any student — no one sees this lesson
+                      <AlertTriangle className="mr-1 inline h-3 w-3 align-[-2px]" aria-hidden="true" />
+                      Not assigned to any student — no one sees this lesson
                     </p>
                   )}
                 </div>

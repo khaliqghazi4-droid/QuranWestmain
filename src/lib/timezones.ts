@@ -1,18 +1,18 @@
 // Common timezones for Quran academy global students
 export const COMMON_TIMEZONES = [
-  { id: "Asia/Karachi", label: "🇵🇰 Pakistan (PKT)", offset: "+05:00" },
-  { id: "Asia/Dubai", label: "🇦🇪 UAE (GST)", offset: "+04:00" },
-  { id: "Asia/Riyadh", label: "🇸🇦 Saudi Arabia (AST)", offset: "+03:00" },
-  { id: "Asia/Kolkata", label: "🇮🇳 India (IST)", offset: "+05:30" },
-  { id: "Europe/London", label: "🇬🇧 UK (GMT/BST)", offset: "+00:00 / +01:00" },
-  { id: "America/New_York", label: "🇺🇸 US East (EST/EDT)", offset: "-05:00 / -04:00" },
-  { id: "America/Chicago", label: "🇺🇸 US Central (CST/CDT)", offset: "-06:00 / -05:00" },
-  { id: "America/Denver", label: "🇺🇸 US Mountain (MST/MDT)", offset: "-07:00 / -06:00" },
-  { id: "America/Los_Angeles", label: "🇺🇸 US West (PST/PDT)", offset: "-08:00 / -07:00" },
-  { id: "America/Toronto", label: "🇨🇦 Canada East", offset: "-05:00 / -04:00" },
-  { id: "Australia/Sydney", label: "🇦🇺 Australia East (AEST/AEDT)", offset: "+10:00 / +11:00" },
-  { id: "Australia/Perth", label: "🇦🇺 Australia West (AWST)", offset: "+08:00" },
-  { id: "UTC", label: "🌐 UTC", offset: "+00:00" },
+  { id: "Asia/Karachi", label: "Pakistan (PKT)", offset: "+05:00" },
+  { id: "Asia/Dubai", label: "UAE (GST)", offset: "+04:00" },
+  { id: "Asia/Riyadh", label: "Saudi Arabia (AST)", offset: "+03:00" },
+  { id: "Asia/Kolkata", label: "India (IST)", offset: "+05:30" },
+  { id: "Europe/London", label: "UK (GMT/BST)", offset: "+00:00 / +01:00" },
+  { id: "America/New_York", label: "US East (EST/EDT)", offset: "-05:00 / -04:00" },
+  { id: "America/Chicago", label: "US Central (CST/CDT)", offset: "-06:00 / -05:00" },
+  { id: "America/Denver", label: "US Mountain (MST/MDT)", offset: "-07:00 / -06:00" },
+  { id: "America/Los_Angeles", label: "US West (PST/PDT)", offset: "-08:00 / -07:00" },
+  { id: "America/Toronto", label: "Canada East", offset: "-05:00 / -04:00" },
+  { id: "Australia/Sydney", label: "Australia East (AEST/AEDT)", offset: "+10:00 / +11:00" },
+  { id: "Australia/Perth", label: "Australia West (AWST)", offset: "+08:00" },
+  { id: "UTC", label: "UTC", offset: "+00:00" },
 ] as const;
 
 export const DAYS = [

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Bell, ChevronDown, LogOut, Menu, MessageSquare, Settings } from "lucide-react";
+import { Bell, ChevronDown, LogOut, Menu, MessageSquare, Paperclip, Settings } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
 import { usePathname, useRouter } from "next/navigation";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -185,7 +185,14 @@ export function DashboardHeader({ onMenuClick, role }: { onMenuClick: () => void
                             </span>
                           </div>
                           <p className="text-[11px] text-muted-foreground truncate mt-0.5">
-                            {m.attachmentType ? `📎 ${m.attachmentType}` : m.content || "—"}
+                            {m.attachmentType ? (
+                              <>
+                                <Paperclip className="mr-1 inline h-3 w-3 align-[-2px]" aria-hidden="true" />
+                                {m.attachmentType}
+                              </>
+                            ) : (
+                              m.content || "—"
+                            )}
                           </p>
                         </div>
                         <span className="h-1.5 w-1.5 rounded-full bg-primary shrink-0 mt-1.5" />

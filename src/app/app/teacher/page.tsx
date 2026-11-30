@@ -77,7 +77,7 @@ export default async function TeacherDashboard() {
             )}
           </div>
           <h1 className="mt-1 text-2xl sm:text-3xl font-bold text-primary-foreground">
-            {teacherName} 👋
+            {teacherName}
           </h1>
           <p className="mt-2 text-sm text-primary-foreground/80 max-w-xl">
             {totalCourses === 0 ? (

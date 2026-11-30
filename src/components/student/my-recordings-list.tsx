@@ -11,6 +11,7 @@ import {
   Calendar,
   Video,
 } from "lucide-react";
+import { IconBadge } from "@/components/dashboard/icon-badge";
 import { RecordingThumbnail } from "@/components/recording-thumbnail";
 import { RecordingVideo } from "@/components/recording-video";
 
@@ -34,11 +35,12 @@ export function MyRecordingsList({ items }: { items: MyRecordingItem[] }) {
         {items.map((r) => (
           <div
             key={r.id}
-            className="rounded-2xl border border-border bg-card overflow-hidden flex flex-col hover:border-primary/40 transition-colors"
+            // Admin card style: glass card, brand cover, gradient detail icons
+            className="adm-glass rounded-2xl border border-border bg-card overflow-hidden flex flex-col hover:border-primary/40 transition-colors"
           >
             <button
               onClick={() => setPlaying(r)}
-              className="relative aspect-video overflow-hidden bg-gradient-to-br from-primary/20 via-accent/20 to-primary/10 grid place-items-center group"
+              className="adm-cover relative aspect-video overflow-hidden bg-gradient-to-br from-primary via-accent to-primary grid place-items-center group"
             >
               <RecordingThumbnail url={r.url} durationSec={r.durationSec} />
               <div className="relative grid h-14 w-14 place-items-center rounded-full bg-white/90 text-primary shadow-lg group-hover:scale-110 transition-transform">
@@ -51,18 +53,18 @@ export function MyRecordingsList({ items }: { items: MyRecordingItem[] }) {
                 </span>
               )}
             </button>
-            <div className="p-3 flex flex-col gap-1.5 flex-1">
-              <p className="text-sm font-bold truncate inline-flex items-center gap-1.5">
-                <BookOpen className="h-3.5 w-3.5 text-primary" />
+            <div className="p-[14px] flex flex-col gap-[8px] flex-1">
+              <p className="text-[14px] font-bold leading-[20px] truncate inline-flex items-center gap-[8px]">
+                <IconBadge icon={BookOpen} size={22} />
                 {r.courseName ?? "Class recording"}
               </p>
               {r.teacherName && (
-                <p className="text-[11px] text-muted-foreground inline-flex items-center gap-1.5">
-                  <User className="h-3 w-3" /> {r.teacherName}
+                <p className="text-[12px] leading-[18px] text-muted-foreground inline-flex items-center gap-[8px]">
+                  <IconBadge icon={User} size={20} /> {r.teacherName}
                 </p>
               )}
-              <p className="text-[11px] text-muted-foreground inline-flex items-center gap-1.5">
-                <Calendar className="h-3 w-3" />
+              <p className="text-[12px] leading-[18px] text-muted-foreground inline-flex items-center gap-[8px]">
+                <IconBadge icon={Calendar} size={20} />
                 {new Date(r.startedAt).toLocaleString("en-US", {
                   timeZone: "Asia/Karachi",
                   month: "short",
@@ -76,7 +78,7 @@ export function MyRecordingsList({ items }: { items: MyRecordingItem[] }) {
               <div className="mt-auto pt-2 flex items-center gap-2">
                 <button
                   onClick={() => setPlaying(r)}
-                  className="flex-1 inline-flex items-center justify-center gap-1 rounded-full bg-gradient-to-r from-primary to-accent px-3 py-1.5 text-xs font-bold text-primary-foreground shadow-md"
+                  className="flex-1 inline-flex items-center justify-center gap-[6px] rounded-full bg-gradient-to-r from-primary to-accent px-[14px] py-[8px] text-[12px] font-bold leading-[16px] text-primary-foreground shadow-md"
                 >
                   <PlayCircle className="h-3.5 w-3.5" /> Watch
                 </button>
@@ -85,7 +87,7 @@ export function MyRecordingsList({ items }: { items: MyRecordingItem[] }) {
                   download
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-1 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-bold hover:bg-muted"
+                  className="adm-tile inline-flex items-center justify-center gap-1 rounded-full border border-border bg-card px-[12px] py-[8px] text-[12px] font-bold leading-[16px] hover:bg-muted"
                   title="Download"
                 >
                   <Download className="h-3.5 w-3.5" />

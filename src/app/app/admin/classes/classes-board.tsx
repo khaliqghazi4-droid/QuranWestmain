@@ -38,12 +38,15 @@ export function ClassesBoard({
   generatedAt,
   weeksAhead,
   oneStudent = false,
+  viewer = "admin",
 }: {
   classes: AdminClass[];
   // Server's "now", so the first render matches the server HTML
   generatedAt: number;
   weeksAhead: number;
   oneStudent?: boolean;
+  // "student": the student's own Schedule page; Join opens their class room
+  viewer?: "admin" | "student";
 }) {
   const [course, setCourse] = React.useState("all");
   const [student, setStudent] = React.useState("all");
@@ -308,9 +311,9 @@ export function ClassesBoard({
                         </span>
                       ) : (
                         <Link
-                          href={`/app/admin/class/${c.roomId}`}
+                          href={`/app/${viewer}/class/${c.roomId}`}
                           className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-primary to-accent px-4 py-2 text-xs font-bold text-primary-foreground shadow-md hover:shadow-lg"
-                          title="Join as admin (camera and mic off)"
+                          title={viewer === "admin" ? "Join as admin (camera and mic off)" : "Join your class"}
                         >
                           <Video className="h-3.5 w-3.5" /> Join
                         </Link>

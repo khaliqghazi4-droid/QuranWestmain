@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Mail, ArrowLeft, CheckCircle2 } from "lucide-react";
+import { Mail, ArrowLeft, CheckCircle2, AlertTriangle } from "lucide-react";
 import {
   AUTH_FIELD_ICON,
   AUTH_INPUT,
@@ -69,7 +69,8 @@ export default function ForgotPasswordPage() {
           {debugUrl && (
             <div className="mt-[1.25rem] rounded-[12px] border-[1px] border-[#D4AF37]/45 bg-[#FBF8F1] p-[1rem] text-left">
               <p className="!mb-0 !text-[0.72rem] font-bold uppercase tracking-[0.12em] !text-[#7E5F22]">
-                ⚠️ Dev Mode (Email service not configured)
+                <AlertTriangle className="mr-1 inline h-3 w-3 align-[-2px]" aria-hidden="true" />
+                Dev Mode (Email service not configured)
               </p>
               <p className="!mb-0 mt-[0.5rem] !text-[0.85rem] !text-[#0B1A37]">Click here to reset:</p>
               <a href={debugUrl} className="mt-[0.4rem] block break-all font-mono text-[0.8rem] !text-[#0B1A37] underline">

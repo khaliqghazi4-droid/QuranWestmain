@@ -581,7 +581,8 @@ function Tag({
   );
 }
 
-function StatusPill({ status, className = "inline-flex" }: { status: string; className?: string }) {
+// Also used by the student's own Attendance page
+export function StatusPill({ status, className = "inline-flex" }: { status: string; className?: string }) {
   const [tone, label, Icon] =
     status === "PRESENT"
       ? (["green", "Present", CheckCircle2] as const)
@@ -597,7 +598,7 @@ function StatusPill({ status, className = "inline-flex" }: { status: string; cla
   );
 }
 
-function Empty({ icon: Icon, children }: { icon: LucideIcon; children: React.ReactNode }) {
+export function Empty({ icon: Icon, children }: { icon: LucideIcon; children: React.ReactNode }) {
   return (
     <div className="mx-[20px] mb-[20px] flex items-center gap-[12px] rounded-xl border-[1px] border-dashed border-border px-[16px] py-[14px] text-[13px] leading-[18px] text-muted-foreground">
       <span className="adm-icon grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-primary/15 to-accent/15 text-primary">

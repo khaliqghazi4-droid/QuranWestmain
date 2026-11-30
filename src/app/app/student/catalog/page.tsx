@@ -13,7 +13,7 @@ export default async function CatalogPage() {
     prisma.course.findMany({
       where: { isActive: true },
       include: {
-        teacher: { select: { id: true, name: true } },
+        teacher: { select: { id: true, name: true, image: true } },
         _count: { select: { enrollments: true } },
       },
       orderBy: { createdAt: "desc" },

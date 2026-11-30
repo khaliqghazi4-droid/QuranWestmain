@@ -27,6 +27,7 @@ import {
   RotateCcw,
   Ban,
   ShieldCheck,
+  AlertTriangle,
 } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { FilterSelect } from "@/components/admin/filter-select";
@@ -361,7 +362,8 @@ function TrialCard({ t }: { t: TrialSession }) {
             </div>
             {t.teacherChoices.length === 0 ? (
               <p className="text-[11px] text-[hsl(var(--gold))]">
-                ⚠ No teachers on this course. Assign teachers in the Courses tab first.
+                <AlertTriangle className="mr-1 inline h-3 w-3 align-[-2px]" aria-hidden="true" />
+                No teachers on this course. Assign teachers in the Courses tab first.
               </p>
             ) : (
               <div className="space-y-1.5">

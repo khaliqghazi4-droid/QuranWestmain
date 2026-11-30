@@ -19,12 +19,23 @@ export function StudentCard({
   studentKey,
   student,
   classes,
+  viewer = "admin",
 }: {
   studentKey: string;
   student: ScheduleStudent;
   classes: AdminClass[];
+  // "student": the same card on the student's own Schedule page
+  viewer?: "admin" | "student";
 }) {
   const slots = weeklySlots(classes);
+  const isStudent = viewer === "student";
+  // The student page already has its "My Schedule" h1
+  const Heading = isStudent ? "h2" : "h1";
+  const profileHref = isStudent
+    ? "/app/student/profile"
+    : student.trial
+      ? "/app/admin/trials"
+      : `/app/admin/students/${studentKey}`;
 
   // Sizes written out: Bootstrap's .text-sm/.text-xs have no line height
   return (
@@ -34,14 +45,14 @@ export function StudentCard({
         {/* min-w: on phones the profile button wraps under the name rather
             than squeezing it into a narrow column */}
         <div className="min-w-[180px] flex-1">
-          <h1 className="flex flex-wrap items-center gap-[8px] text-[20px] font-bold leading-[28px]">
+          <Heading className="flex flex-wrap items-center gap-[8px] text-[20px] font-bold leading-[28px]">
             <span className="min-w-0 break-words">{student.name}</span>
             {student.trial && (
               <span className="rounded-full bg-amber-500/15 px-[8px] py-[2px] text-[11px] font-bold leading-[16px] text-amber-700">
                 Free trial
               </span>
             )}
-          </h1>
+          </Heading>
           <div className="mt-[6px] flex flex-wrap gap-x-[16px] gap-y-[4px] text-[13px] leading-[19px] text-muted-foreground">
             <span className="inline-flex min-w-0 items-center gap-[8px]">
               <IconBadge icon={Mail} />
@@ -55,10 +66,10 @@ export function StudentCard({
           </div>
         </div>
         <Link
-          href={student.trial ? "/app/admin/trials" : `/app/admin/students/${studentKey}`}
+          href={profileHref}
           className="inline-flex shrink-0 items-center gap-[6px] rounded-full border-[1px] border-border bg-background/70 px-[14px] py-[8px] text-[13px] font-semibold leading-[18px] transition-colors hover:border-primary/40 hover:text-primary"
         >
-          {student.trial ? "Open Free Trials" : "View profile"}
+          {isStudent ? "My profile" : student.trial ? "Open Free Trials" : "View profile"}
           <ArrowUpRight className="h-4 w-4" />
         </Link>
       </div>
@@ -70,6 +81,8 @@ export function StudentCard({
         <p className="mt-[8px] text-[13px] leading-[19px] text-muted-foreground">
           {student.trial ? (
             "One trial class, listed below. Weekly classes start once they are added as a student."
+          ) : isStudent ? (
+            "No weekly classes booked yet. The academy will book them for you soon."
           ) : (
             <>
               No weekly classes booked yet. Book them on the{" "}

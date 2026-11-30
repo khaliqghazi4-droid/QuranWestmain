@@ -682,7 +682,7 @@ function AssignCoursesModal({
 
           <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
             <p className="text-xs text-foreground">
-              <span className="font-semibold">💡 Note:</span> Assigning a course will move it
+              <span className="font-semibold">Note:</span> Assigning a course will move it
               from its current teacher (if any) to this teacher. Students remain enrolled.
             </p>
           </div>
