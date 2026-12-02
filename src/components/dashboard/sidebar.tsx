@@ -3,11 +3,11 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { signOut } from "next-auth/react";
 import Image from "next/image";
-import { LogOut, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { navConfig, roleMeta, type Role } from "@/lib/nav-config";
+import { WHATSAPP_GLYPH } from "@/components/WhatsappButton";
 
 export function Sidebar({
   role,
@@ -201,17 +201,24 @@ export function Sidebar({
 
         {!isAdmin && (
           <div className={cn("border-t border-border p-3", collapsed && "p-[16px] lg:p-2")}>
-            <button
-              onClick={() => signOut({ callbackUrl: "/login" })}
-              title={collapsed ? "Sign Out" : undefined}
+            {/* WhatsApp: here rather than floating over the page (it has no
+                number to open since the number came off the site) */}
+            <a
+              aria-label="Chat with us on WhatsApp"
+              title={collapsed ? "WhatsApp" : undefined}
               className={cn(
-                "w-full flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-all",
+                "group w-full flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-[#25D366]/10 hover:text-foreground transition-all",
                 collapsed && "px-[16px] lg:justify-center lg:px-0"
               )}
             >
-              <LogOut className="h-4 w-4 shrink-0" />
-              <span className={hideCollapsed}>Sign Out</span>
-            </button>
+              <span className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full bg-[#25D366] text-white shadow-[0_4px_10px_rgba(37,211,102,0.45)] transition-transform group-hover:scale-110">
+                <svg viewBox="0 0 448 512" fill="currentColor" aria-hidden="true" className="h-[13px] w-[13px]">
+                  <path d={WHATSAPP_GLYPH} />
+                </svg>
+              </span>
+              <span className={hideCollapsed}>WhatsApp</span>
+            </a>
+            {/* Sign Out lives in the header's profile menu */}
           </div>
         )}
       </aside>

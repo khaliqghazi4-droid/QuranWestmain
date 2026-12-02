@@ -118,6 +118,32 @@ export async function getAllVersesByChapter(id: number): Promise<Verse[]> {
   return all;
 }
 
+// Every verse of a juz (1-30), in order, the same way: the first page gives
+// the count, the rest load in parallel. Juz 30 runs to 12 pages of 50.
+export async function getAllVersesByJuz(juz: number): Promise<Verse[]> {
+  async function page(n: number) {
+    try {
+      const res = await fetch(
+        `${BASE}/verses/by_juz/${juz}?language=en&translations=${TRANSLATION_ID}&fields=text_uthmani,text_qpc_hafs&per_page=50&page=${n}&audio=7&words=true&word_fields=text_qpc_hafs`,
+        { next: { revalidate: 86400 } }
+      );
+      if (!res.ok) return null;
+      const data = await res.json();
+      return { verses: data.verses as Verse[], totalPages: Number(data.pagination?.total_pages) || 1 };
+    } catch {
+      return null;
+    }
+  }
+  const first = await page(1);
+  if (!first) return [];
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, first.totalPages - 1) }, (_, i) => page(i + 2))
+  );
+  const all = [...first.verses];
+  for (const r of rest) if (r) all.push(...r.verses);
+  return all;
+}
+
 // Where each verse sits in a chapter recitation, in milliseconds, and each of
 // its words: [word position, from, to]
 export type VerseTiming = { verse: number; from: number; to: number; words: [number, number, number][] };

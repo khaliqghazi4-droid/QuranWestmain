@@ -72,7 +72,7 @@ export async function SurahDetail({
       <FollowChapterAudio surahId={id} />
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <Link
-          href={basePath}
+          href={`${basePath}?view=surah&at=${id}`}
           className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
         >
           <ArrowLeft className="h-4 w-4" /> Back to all Surahs
@@ -134,15 +134,16 @@ export async function SurahDetail({
         </div>
       </div>
 
+      {/* Lit and centred while the player recites it before the surah */}
       {surah.bismillah_pre && (
-        <div className="rounded-2xl border border-border bg-card p-6 text-center">
+        <VerseCard verse={0} className="rounded-2xl border border-border bg-card p-6 text-center">
           <p dir="rtl" className="quran-text text-[32px] leading-[2] text-primary">
             بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
           </p>
           <p className="quran-translation mt-2 text-[15px] leading-[24px] text-muted-foreground">
             In the name of Allah, the Most Gracious, the Most Merciful
           </p>
-        </div>
+        </VerseCard>
       )}
 
       <div className="space-y-4">

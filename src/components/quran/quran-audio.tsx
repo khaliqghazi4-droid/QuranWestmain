@@ -24,7 +24,44 @@ export type ChapterTrack = {
   // each verse's words (index = word position - 1), so the controls can show
   // the word being recited while the reader is on another page
   words: Record<number, string[]>;
+  // A juz plays a stretch of a surah's recitation and goes on to the next
+  // surah of the juz: where its stretch starts and ends in the file (none:
+  // the whole file), the juz (so the juz page owns every surah of it), and the
+  // surah after it. `key` tells it apart from the whole surah (same file).
+  key?: string;
+  group?: string;
+  startMs?: number;
+  endMs?: number;
+  next?: ChapterTrack;
 };
+
+// A track's identity: the same file can be the whole surah or part of a juz
+export const trackKey = (t: ChapterTrack) => t.key ?? t.url;
+
+// Two tracks are "home" to the same page: the same juz, or the same track
+function sameHome(a: ChapterTrack | null | undefined, b: ChapterTrack | null | undefined) {
+  if (!a || !b) return false;
+  if (a.group || b.group) return a.group === b.group;
+  return trackKey(a) === trackKey(b);
+}
+
+// The stretch of the file a track plays, in seconds (end null: to the file's end)
+function span(t: ChapterTrack) {
+  return { start: (t.startMs ?? 0) / 1000, end: t.endMs != null ? t.endMs / 1000 : null };
+}
+
+// The chapter recitations start at verse 1, without the Bismillah (only
+// Al-Fatihah has it, as its verse 1). So the player recites it first, in the
+// same reciter's voice (Alafasy's 1:1), whenever a surah is played from its
+// start: every surah but Al-Fatihah and At-Tawbah (which has none).
+const BISMILLAH_URL = "https://verses.quran.com/Alafasy/mp3/001001.mp3";
+const opensWithBismillah = (t: ChapterTrack) => t.surahId !== 1 && t.surahId !== 9 && !t.startMs;
+
+// A track of the chain that starts at `head`, by key
+export function findInChain(head: ChapterTrack | null | undefined, key: string) {
+  for (let t = head; t; t = t.next) if (trackKey(t) === key) return t;
+  return null;
+}
 
 // Where a recitation is at a time: the verse, and the word if one is sounding
 // (kept through the short gaps between words by the caller)
@@ -43,7 +80,7 @@ type QuranAudio = {
   offer: ChapterTrack | null;
   setOffer: (t: ChapterTrack) => void;
   // clears the offer only if it is still this one (the next page may have set its own)
-  clearOffer: (url: string) => void;
+  clearOffer: (key: string) => void;
   play: (t: ChapterTrack) => void;
   toggle: () => void;
   stop: () => void;
@@ -51,6 +88,8 @@ type QuranAudio = {
   setMuted: (m: boolean) => void;
   setVolume: (v: number) => void;
   playing: boolean;
+  // the Bismillah before the surah is being recited
+  intro: boolean;
   loading: boolean;
   error: boolean;
   time: number;
@@ -65,7 +104,8 @@ export function useQuranAudio() {
   return React.useContext(QuranAudioContext);
 }
 
-const lastVerseEnd = (t: ChapterTrack) => (t.timings.length ? Math.max(...t.timings.map((x) => x.to)) / 1000 : 0);
+const lastVerseEnd = (t: ChapterTrack) =>
+  t.endMs != null ? t.endMs / 1000 : t.timings.length ? Math.max(...t.timings.map((x) => x.to)) / 1000 : 0;
 
 export function QuranAudioProvider({
   suspend = false,
@@ -85,6 +125,30 @@ export function QuranAudioProvider({
   const [duration, setDuration] = React.useState(0);
   const [muted, setMutedState] = React.useState(false);
   const [volume, setVolumeState] = React.useState(1);
+  // For the audio's own events: the track loaded, a start to jump to once the
+  // file can seek, and what to do when a juz's stretch of a surah is done
+  const trackRef = React.useRef<ChapterTrack | null>(null);
+  const pendingSeek = React.useRef<number | null>(null);
+  const advanceRef = React.useRef<() => void>(() => {});
+  // the file in the <audio> (the Bismillah's or the surah's), and whether it
+  // is the Bismillah before the surah
+  const srcRef = React.useRef<string | null>(null);
+  const introRef = React.useRef(false);
+  const beginMainRef = React.useRef<(seekTo?: number) => void>(() => {});
+  const [intro, setIntroState] = React.useState(false);
+  trackRef.current = track;
+
+  const setIntro = React.useCallback((on: boolean) => {
+    introRef.current = on;
+    setIntroState(on);
+  }, []);
+
+  const load = React.useCallback((url: string) => {
+    const a = ref.current;
+    if (!a) return;
+    a.src = url;
+    srcRef.current = url;
+  }, []);
 
   React.useEffect(() => {
     const a = ref.current;
@@ -95,18 +159,39 @@ export function QuranAudioProvider({
       setPlaying(true);
     };
     const onPause = () => setPlaying(false);
-    const onEnded = () => setPlaying(false);
-    const onTime = () => setTime(a.currentTime);
+    const onEnded = () => {
+      setPlaying(false);
+      // the Bismillah is done: the surah itself
+      if (introRef.current) beginMainRef.current();
+      else if (trackRef.current?.next) advanceRef.current();
+    };
+    const onTime = () => {
+      // the Bismillah's own clock isn't the surah's
+      if (introRef.current) return;
+      setTime(a.currentTime);
+      // a juz's stretch of the surah is done: on to the juz's next surah
+      const t = trackRef.current;
+      if (t?.endMs != null && !a.paused && a.currentTime * 1000 >= t.endMs) advanceRef.current();
+    };
     const onWait = () => setLoading(true);
     const onReady = () => setLoading(false);
-    const onMeta = () => setDuration(Number.isFinite(a.duration) ? a.duration : 0);
+    const onMeta = () => {
+      if (introRef.current) return;
+      setDuration(Number.isFinite(a.duration) ? a.duration : 0);
+      if (pendingSeek.current != null) {
+        a.currentTime = pendingSeek.current;
+        pendingSeek.current = null;
+      }
+    };
     const onVolume = () => {
       setMutedState(a.muted);
       setVolumeState(a.volume);
     };
     const onError = () => {
       setLoading(false);
-      if (a.getAttribute("src")) setError(true);
+      // no Bismillah to be had: straight on to the surah
+      if (introRef.current) beginMainRef.current();
+      else if (a.getAttribute("src")) setError(true);
     };
     const events: [string, () => void][] = [
       ["play", onPlay],
@@ -144,23 +229,70 @@ export function QuranAudioProvider({
     (t: ChapterTrack) => {
       const a = ref.current;
       if (!a) return;
-      if (track?.url !== t.url) {
-        a.src = t.url;
-        setTime(0);
-        setDuration(0);
+      const cur = trackRef.current;
+      const { start: from, end } = span(t);
+      const fresh = !cur || trackKey(cur) !== trackKey(t);
+      // a surah played to its end starts again from the top, Bismillah too
+      const again = !fresh && !introRef.current && a.ended && from === 0;
+      if (fresh || again) {
+        trackRef.current = t;
         setTrack(t);
+        setTime(from);
+        if (opensWithBismillah(t)) {
+          // the Bismillah first; the surah follows when it ends
+          load(BISMILLAH_URL);
+          setIntro(true);
+          setDuration(0);
+          pendingSeek.current = null;
+        } else {
+          setIntro(false);
+          if (srcRef.current !== t.url) {
+            load(t.url);
+            setDuration(0);
+            // jumps there once the file can seek
+            pendingSeek.current = from > 0 ? from : null;
+          } else {
+            // the same file (the whole surah <-> its stretch in a juz)
+            a.currentTime = from;
+          }
+        }
+      } else if (!introRef.current && end != null && a.currentTime >= end) {
+        // replaying a finished stretch starts it again
+        a.currentTime = from;
       }
       start();
     },
-    [track, start]
+    [start, load, setIntro]
   );
+
+  // After the Bismillah: the surah's own recitation (at `seekTo`, if the
+  // reader jumped ahead while the Bismillah played)
+  beginMainRef.current = (seekTo?: number) => {
+    const t = trackRef.current;
+    if (!t) return;
+    const from = span(t).start;
+    setIntro(false);
+    load(t.url);
+    setDuration(0);
+    const to = seekTo ?? from;
+    pendingSeek.current = to > 0 ? to : null;
+    setTime(to);
+    start();
+  };
+
+  // The end of a juz's stretch of a surah: the next surah of the juz, or stop
+  advanceRef.current = () => {
+    const t = trackRef.current;
+    if (t?.next) play(t.next);
+    else ref.current?.pause();
+  };
 
   const toggle = React.useCallback(() => {
     const a = ref.current;
     if (!a || !track) return;
-    if (a.paused) start();
+    if (a.paused) play(track);
     else a.pause();
-  }, [track, start]);
+  }, [track, play]);
 
   const stop = React.useCallback(() => {
     const a = ref.current;
@@ -169,15 +301,24 @@ export function QuranAudioProvider({
       a.removeAttribute("src");
       a.load();
     }
+    trackRef.current = null;
+    pendingSeek.current = null;
+    srcRef.current = null;
+    setIntro(false);
     setTrack(null);
     setTime(0);
     setDuration(0);
     setError(false);
-  }, []);
+  }, [setIntro]);
 
   const seek = React.useCallback((seconds: number) => {
     const a = ref.current;
     if (!a) return;
+    // jumping ahead during the Bismillah goes into the surah
+    if (introRef.current) {
+      beginMainRef.current(Math.max(0, seconds));
+      return;
+    }
     a.currentTime = Math.max(0, seconds);
     setTime(a.currentTime);
   }, []);
@@ -196,7 +337,7 @@ export function QuranAudioProvider({
 
   const setOffer = React.useCallback((t: ChapterTrack) => setOfferState(t), []);
   const clearOffer = React.useCallback(
-    (url: string) => setOfferState((cur) => (cur?.url === url ? null : cur)),
+    (key: string) => setOfferState((cur) => (cur && trackKey(cur) === key ? null : cur)),
     []
   );
 
@@ -213,6 +354,7 @@ export function QuranAudioProvider({
       setMuted,
       setVolume,
       playing,
+      intro,
       loading,
       error,
       time,
@@ -220,7 +362,7 @@ export function QuranAudioProvider({
       muted,
       volume,
     }),
-    [track, offer, setOffer, clearOffer, play, toggle, stop, seek, setMuted, setVolume, playing, loading, error, time, duration, muted, volume]
+    [track, offer, setOffer, clearOffer, play, toggle, stop, seek, setMuted, setVolume, playing, intro, loading, error, time, duration, muted, volume]
   );
 
   return (
@@ -241,10 +383,10 @@ export function OfferChapterAudio({ track }: { track: ChapterTrack }) {
   React.useEffect(() => {
     if (!setOffer || !clearOffer) return;
     setOffer(track);
-    return () => clearOffer(track.url);
+    return () => clearOffer(trackKey(track));
     // the track is the same object for the page's life
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [setOffer, clearOffer, track.url]);
+  }, [setOffer, clearOffer, trackKey(track)]);
   return null;
 }
 
@@ -257,6 +399,7 @@ export function FollowChapterAudio({ surahId }: { surahId: number }) {
   const mine = audio?.track?.surahId === surahId ? audio.track : null;
   const time = audio?.time ?? 0;
   const playing = audio?.playing ?? false;
+  const intro = audio?.intro ?? false;
 
   React.useEffect(() => {
     if (!recitation) return;
@@ -264,6 +407,14 @@ export function FollowChapterAudio({ surahId }: { surahId: number }) {
       if (last.current !== null) {
         last.current = null;
         recitation.setActive(null);
+      }
+      return;
+    }
+    // the Bismillah before the surah: its card (verse 0) is lit
+    if (intro) {
+      if (last.current !== 0) {
+        last.current = 0;
+        recitation.setActive(0);
       }
       return;
     }
@@ -283,7 +434,7 @@ export function FollowChapterAudio({ surahId }: { surahId: number }) {
     }
     // the word: kept lit through the short gaps between words
     if (place.word) recitation.words.set(place.verse, place.word);
-  }, [mine, time, playing, recitation]);
+  }, [mine, time, playing, intro, recitation]);
 
   return null;
 }
@@ -293,8 +444,9 @@ export function FollowChapterAudio({ surahId }: { surahId: number }) {
 export function ChapterPlayButton({ url }: { url: string }) {
   const audio = useQuranAudio();
   if (!audio) return null;
-  const track = audio.track?.url === url ? audio.track : audio.offer?.url === url ? audio.offer : null;
-  const isMine = audio.track?.url === url;
+  // by key: the same file playing as part of a juz is not this surah's track
+  const isMine = !!audio.track && trackKey(audio.track) === url;
+  const track = isMine ? audio.track : audio.offer && trackKey(audio.offer) === url ? audio.offer : null;
   const playing = isMine && audio.playing;
   const loading = isMine && audio.loading;
   return (
@@ -312,6 +464,65 @@ export function ChapterPlayButton({ url }: { url: string }) {
       ) : (
         <Play className="h-4 w-4 fill-current" />
       )}
+      {playing ? "Pause Audio" : "Play Audio"}
+    </button>
+  );
+}
+
+// A juz page's Play / Pause. Without `from`: the whole juz, picking up at the
+// surah it is at. With `from` (a track's key): from that surah of the juz on.
+export function JuzPlayButton({
+  group,
+  from,
+  small = false,
+}: {
+  group: string;
+  from?: string;
+  small?: boolean;
+}) {
+  const audio = useQuranAudio();
+  if (!audio) return null;
+  const head = audio.offer?.group === group ? audio.offer : null;
+  const loaded = audio.track?.group === group ? audio.track : null;
+  const isMine = from ? !!loaded && trackKey(loaded) === from : !!loaded;
+  const target = from ? findInChain(head, from) : head;
+  const playing = isMine && audio.playing;
+  const loading = isMine && audio.loading;
+  const onClick = () => {
+    if (isMine) audio.toggle();
+    else if (target) audio.play(target);
+  };
+  const icon = loading ? (
+    <Loader2 className="h-4 w-4 animate-spin" />
+  ) : playing ? (
+    <Pause className="h-4 w-4 fill-current" />
+  ) : (
+    <Play className={`h-4 w-4 fill-current ${small ? "ml-[2px]" : ""}`} />
+  );
+
+  if (small) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={loading || (!isMine && !target)}
+        aria-label={playing ? "Pause" : "Play from this surah"}
+        title={playing ? "Pause" : "Play from this surah"}
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-accent text-primary-foreground shadow-md transition-transform hover:scale-105 disabled:opacity-50"
+      >
+        {icon}
+      </button>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={loading || (!isMine && !target)}
+      title={isMine && audio.error ? "Audio failed to load" : undefined}
+      className="inline-flex items-center gap-2 rounded-full bg-[hsl(var(--gold))] px-5 py-2 text-sm font-bold text-[hsl(220_32%_10%)] shadow-md transition-all hover:shadow-lg disabled:opacity-60"
+    >
+      {icon}
       {playing ? "Pause Audio" : "Play Audio"}
     </button>
   );
@@ -345,7 +556,9 @@ function clock(s: number) {
 // screen offers, or the paused one
 function shownTrack(a: QuranAudio | null) {
   if (!a) return null;
-  return a.track && (a.playing || !a.offer) ? a.track : (a.offer ?? a.track);
+  // a paused juz on its own page stays where it was, not back at its start
+  if (a.track && (a.playing || !a.offer || (a.track.group && a.track.group === a.offer.group))) return a.track;
+  return a.offer ?? a.track;
 }
 
 // Room at the end of the scrolling page while the controls show, so its last
@@ -354,7 +567,7 @@ export function QuranAudioSpacer() {
   const a = useQuranAudio();
   const shown = shownTrack(a);
   if (!a || !shown) return null;
-  const away = a.track?.url === shown.url && a.offer?.url !== shown.url;
+  const away = !!a.track && trackKey(a.track) === trackKey(shown) && !sameHome(a.offer, shown);
   return <div aria-hidden="true" className={away ? "h-[124px]" : "h-[84px]"} />;
 }
 
@@ -365,16 +578,20 @@ export function QuranAudioBar() {
   const shown = shownTrack(a);
   if (!a || !shown) return null;
 
-  const isLoaded = a.track?.url === shown.url;
-  const time = isLoaded ? a.time : 0;
-  const duration = isLoaded ? a.duration : lastVerseEnd(shown);
+  const isLoaded = !!a.track && trackKey(a.track) === trackKey(shown);
+  // A juz's stretch of a surah: the time and length within that stretch
+  const { start: from, end } = span(shown);
+  const rawTime = isLoaded ? a.time : from;
+  const fileEnd = isLoaded ? a.duration : lastVerseEnd(shown);
+  const duration = Math.max(0, (end ?? fileEnd) - from);
+  const time = Math.min(duration, Math.max(0, rawTime - from));
   const progress = duration ? Math.min(1, time / duration) : 0;
   const playing = isLoaded && a.playing;
   const loading = isLoaded && a.loading;
-  const away = isLoaded && a.offer?.url !== shown.url;
+  const away = isLoaded && !sameHome(a.offer, shown);
   const vol = a.muted ? 0 : a.volume;
   // Away from the surah: the word being recited, with two either side
-  const place = away ? placeAt(shown, time) : null;
+  const place = away && !(isLoaded && a.intro) ? placeAt(shown, rawTime) : null;
   if (place?.word) lastWord.current = { verse: place.verse, word: place.word };
   else if (place && lastWord.current?.verse !== place.verse) lastWord.current = null;
   const at = place ? (lastWord.current ?? { verse: place.verse, word: null }) : null;
@@ -395,7 +612,7 @@ export function QuranAudioBar() {
           className="pointer-events-auto mb-[6px] inline-flex max-w-full items-center gap-[4px] rounded-full border-[1px] border-[#f6e3ad] py-[3px] pl-[12px] pr-[3px] text-[12px] font-semibold leading-[18px] shadow-md"
           style={{ backgroundImage: GOLD, color: GOLD_INK }}
         >
-          <Link href={shown.href} className="shrink-0 truncate hover:underline" title="Back to the surah">
+          <Link href={shown.href} className="shrink-0 truncate hover:underline" title={shown.group ? "Back to the juz" : "Back to the surah"}>
             {at ? `${shown.name} · ${shown.surahId}:${at.verse}` : `${playing ? "Now playing" : "Paused"}: ${shown.name}`}
           </Link>
           {strip.length > 0 && (
@@ -443,7 +660,7 @@ export function QuranAudioBar() {
           max={duration || 0}
           step={0.1}
           value={Math.min(time, duration || 0)}
-          onChange={(e) => a.seek(Number(e.target.value))}
+          onChange={(e) => a.seek(from + Number(e.target.value))}
           disabled={!isLoaded || !a.duration}
           aria-label="Seek"
           className="absolute inset-x-[30px] top-0 h-[14px] cursor-pointer opacity-0 disabled:cursor-default"

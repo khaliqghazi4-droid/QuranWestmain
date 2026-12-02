@@ -2,11 +2,12 @@
 
 import { usePathname } from "next/navigation";
 
-// Shows its children everywhere except the admin dashboard (/app/admin…).
-// Used for the floating WhatsApp button, which is for visitors, students and
-// teachers: the admin didn't want it over their dashboard.
+// Shows its children everywhere except the dashboards (/app…). Used for the
+// floating WhatsApp button, which is for website visitors: the admin didn't
+// want it over their dashboard, and on the student and teacher dashboards it
+// lives in the sidebar instead (dashboard/sidebar.tsx).
 export default function HideOnAdmin({ children }) {
   const pathname = usePathname();
-  if (pathname?.startsWith("/app/admin")) return null;
+  if (pathname === "/app" || pathname?.startsWith("/app/")) return null;
   return children;
 }
