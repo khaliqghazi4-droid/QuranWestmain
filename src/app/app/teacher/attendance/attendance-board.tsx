@@ -14,8 +14,10 @@ import {
   ClipboardCheck,
   CircleDashed,
   Download,
+  NotebookPen,
 } from "lucide-react";
 import { Avatar } from "@/components/avatar";
+import { ClassRecordModal } from "@/components/teacher/class-record-modal";
 import { FilterSelect, type FilterOption } from "@/components/admin/filter-select";
 import { formatSlotRange } from "@/lib/shifts";
 import { downloadCsv } from "@/lib/csv";
@@ -29,6 +31,8 @@ export type AttendanceRow = {
   courseName: string;
   startTime: string;
   status: "PRESENT" | "ABSENT" | "LATE" | null;
+  // a class record (lesson, homework, comment…) is saved for this day
+  hasRecord: boolean;
 };
 
 type StudentRef = { id: string; name: string };
@@ -175,6 +179,8 @@ function Row({ row, date }: { row: AttendanceRow; date: string }) {
   const router = useRouter();
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const [recordOpen, setRecordOpen] = React.useState(false);
+  const attended = row.status === "PRESENT" || row.status === "LATE";
 
   async function mark(status: "PRESENT" | "ABSENT" | "LATE") {
     setError(null);
@@ -216,8 +222,34 @@ function Row({ row, date }: { row: AttendanceRow; date: string }) {
         <p className="text-[12px] leading-[17px] text-muted-foreground">
           {formatSlotRange(row.startTime)} PKT · {row.courseName}
         </p>
+        {/* The class record for the weekly report: only once the student came */}
+        {attended && (
+          <button
+            type="button"
+            onClick={() => setRecordOpen(true)}
+            title={row.hasRecord ? "Edit what you noted about this class" : "Note the lesson, homework and a comment"}
+            className={`mt-[6px] inline-flex items-center gap-[6px] rounded-full border-[1px] px-[10px] py-[4px] text-[12px] font-semibold leading-[16px] transition-colors ${
+              row.hasRecord
+                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 hover:border-emerald-500/60"
+                : "border-primary/25 bg-primary/5 text-primary hover:border-primary/50"
+            }`}
+          >
+            {row.hasRecord ? <CheckCircle2 className="h-3.5 w-3.5" /> : <NotebookPen className="h-3.5 w-3.5" />}
+            {row.hasRecord ? "Class record saved · Edit" : "Add class record"}
+          </button>
+        )}
         {error && <p className="mt-[2px] text-[11px] text-destructive">{error}</p>}
       </div>
+      {recordOpen && (
+        <ClassRecordModal
+          bookingSlotId={row.bookingSlotId}
+          date={date}
+          studentName={row.studentName}
+          courseName={row.courseName}
+          onClose={() => setRecordOpen(false)}
+          onSaved={() => router.refresh()}
+        />
+      )}
       <div className="flex items-center gap-[6px]">
         <MarkBtn
           label="Present"

@@ -118,6 +118,7 @@ export default async function TeacherAttendancePage({
         },
       },
       attendance: { where: { date: dateUtcMidnight } },
+      records: { where: { date: dateUtcMidnight }, select: { id: true } },
     },
     orderBy: { startTime: "asc" },
   });
@@ -130,6 +131,7 @@ export default async function TeacherAttendancePage({
     courseName: b.enrollment.course.name,
     startTime: b.startTime,
     status: b.attendance[0]?.status ?? null,
+    hasRecord: b.records.length > 0,
   }));
 
   return (

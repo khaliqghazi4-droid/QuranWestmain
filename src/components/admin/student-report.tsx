@@ -93,10 +93,13 @@ export function StudentReport({
   data,
   actions,
   children,
+  scheduleHref,
 }: {
   data: StudentReportData;
   actions?: React.ReactNode;
   children?: React.ReactNode;
+  // "Open schedule" on Weekly classes; the admin's schedule page by default
+  scheduleHref?: string;
 }) {
   const { student, enrollments, bookings, attendance } = data;
 
@@ -353,7 +356,7 @@ export function StudentReport({
             count={bookings.length}
             action={
               <Link
-                href={`/app/admin/classes/${student.id}`}
+                href={scheduleHref ?? `/app/admin/classes/${student.id}`}
                 className="text-[13px] font-semibold leading-[18px] text-primary hover:underline print:hidden"
               >
                 Open schedule

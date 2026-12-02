@@ -26,6 +26,18 @@ enum HifzStatus {
   MEMORIZED
 }
 
+// Whether the homework from the last class was done (ClassRecord)
+enum HomeworkStatus {
+  DONE
+  NOT_DONE
+}
+
+enum TargetStatus {
+  PENDING
+  COMPLETED
+  NOT_COMPLETED
+}
+
 enum TeacherShift {
   DAY   // 1 PM - 9 PM PKT
   NIGHT // 9 PM - 4 AM PKT
@@ -69,6 +81,10 @@ model User {
   lessonAssignments     LessonAssignment[] @relation("LessonAssignedTo")
   bookingAttendance     BookingAttendance[] @relation("BookingAttendanceStudent")
   surahProgress         SurahProgress[] @relation("SurahProgressStudent")
+  classRecords          ClassRecord[]   @relation("ClassRecordStudent")
+  writtenClassRecords   ClassRecord[]   @relation("ClassRecordTeacher")
+  targets               StudentTarget[] @relation("TargetStudent")
+  setTargets            StudentTarget[] @relation("TargetSetBy")
   workdayAttendance     TeacherAttendance[] @relation("TeacherWorkdayAttendance")
   notes                 TeacherNote[]       @relation("TeacherNotes")
   sharedNotes           TeacherNoteShare[]  @relation("SharedNotes")
@@ -93,6 +109,7 @@ model BookingSlot {
   enrollment   Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
   teacher      User       @relation("TeacherBookings", fields: [teacherId], references: [id], onDelete: Cascade)
   attendance   BookingAttendance[]
+  records      ClassRecord[]
 
   // A teacher can't be double-booked at the same day+time
   @@unique([teacherId, dayOfWeek, startTime])
@@ -471,6 +488,55 @@ model SurahProgress {
 
   @@unique([studentId, surah])
   @@index([studentId])
+}
+
+// What a teacher noted about one booked class on one day: the lesson taught
+// (sabaq), whether the last homework was done, the new homework, points to
+// go over at home and a comment. Only for a class marked Present or Late.
+// One per (booking, day), like BookingAttendance. Feeds the weekly report.
+model ClassRecord {
+  id             String          @id @default(cuid())
+  bookingSlotId  String
+  studentId      String
+  teacherId      String
+  date           DateTime        // PKT calendar day at 00:00 UTC
+  lessonCovered  String?         @db.Text
+  homeworkStatus HomeworkStatus? // null: no homework was due
+  homeworkSet    String?         @db.Text
+  revision       String?         @db.Text
+  comment        String?         @db.Text
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  bookingSlot BookingSlot @relation(fields: [bookingSlotId], references: [id], onDelete: Cascade)
+  student     User        @relation("ClassRecordStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  teacher     User        @relation("ClassRecordTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@unique([bookingSlotId, date])
+  @@index([studentId, date])
+  @@index([teacherId])
+}
+
+// A goal a teacher sets for one student ("Memorise Surah Yaseen by the
+// 15th"). closedAt is when it was marked Completed or Not completed, so the
+// weekly report can tell what was closed in which week.
+model StudentTarget {
+  id        String       @id @default(cuid())
+  studentId String
+  setById   String?
+  title     String
+  detail    String?      @db.Text
+  dueDate   DateTime?    // calendar day at 00:00 UTC
+  status    TargetStatus @default(PENDING)
+  closedAt  DateTime?
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  student User  @relation("TargetStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  setBy   User? @relation("TargetSetBy", fields: [setById], references: [id], onDelete: SetNull)
+
+  @@index([studentId])
+  @@index([setById])
 }
 
 model PasswordResetToken {

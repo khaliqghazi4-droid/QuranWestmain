@@ -59,7 +59,16 @@ function statusOf(s: Student): Exclude<Status, "all"> | null {
 
 const plural = (n: number, word: string, words = `${word}s`) => `${n} ${n === 1 ? word : words}`;
 
-export function ProgressReports({ students, stats }: { students: Student[]; stats: Stats }) {
+export function ProgressReports({
+  students,
+  stats,
+  viewer = "admin",
+}: {
+  students: Student[];
+  stats: Stats;
+  // teacher: the teacher's Reports page, listing only the students they teach
+  viewer?: "admin" | "teacher";
+}) {
   const [query, setQuery] = React.useState("");
   const [course, setCourse] = React.useState("all");
   const [status, setStatus] = React.useState<Status>("all");
@@ -294,7 +303,9 @@ export function ProgressReports({ students, stats }: { students: Student[]; stat
             </p>
             <p className="mt-[2px] text-[12.5px] leading-[18px] text-muted-foreground">
               {students.length === 0
-                ? "Reports show here once students are added."
+                ? viewer === "teacher"
+                  ? "Reports show here once students are assigned to you."
+                  : "Reports show here once students are added."
                 : "Try another course, status or name."}
             </p>
           </div>
@@ -357,7 +368,9 @@ export function ProgressReports({ students, stats }: { students: Student[]; stat
         </div>
       </div>
 
-      {reportFor && <StudentReportModal studentId={reportFor} onClose={() => setReportFor(null)} />}
+      {reportFor && (
+        <StudentReportModal studentId={reportFor} viewer={viewer} onClose={() => setReportFor(null)} />
+      )}
     </div>
   );
 }

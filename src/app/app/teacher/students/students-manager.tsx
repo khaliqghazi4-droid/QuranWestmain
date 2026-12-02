@@ -2,9 +2,10 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Search, Mail, MessageSquare, Users, Loader2, Edit3, Check, BookOpen } from "lucide-react";
+import { Search, Mail, MessageSquare, Users, Loader2, Edit3, Check, BookOpen, Target } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { HifzModal } from "@/components/teacher/hifz-modal";
+import { TargetsModal } from "@/components/teacher/targets-modal";
 
 type Enrollment = {
   id: string;
@@ -31,6 +32,7 @@ export function StudentsManager({ initialStudents }: { initialStudents: Student[
   const [saving, setSaving] = React.useState(false);
   // Student whose hifz pop-up is open
   const [hifzFor, setHifzFor] = React.useState<{ id: string; name: string } | null>(null);
+  const [targetsFor, setTargetsFor] = React.useState<{ id: string; name: string } | null>(null);
 
   const filtered = students.filter((s) => {
     const q = query.toLowerCase();
@@ -169,6 +171,24 @@ export function StudentsManager({ initialStudents }: { initialStudents: Student[
                 ))}
               </div>
 
+              {/* Hifz and targets side by side: both feed the weekly report */}
+              <div className="mb-[12px] grid grid-cols-2 gap-[8px]">
+                <button
+                  onClick={() => setHifzFor({ id: s.id, name: s.name })}
+                  className="inline-flex items-center justify-center gap-[6px] rounded-full bg-gradient-to-r from-primary to-accent px-[12px] py-[7px] text-[12.5px] font-semibold leading-[16px] text-primary-foreground shadow-sm transition-shadow hover:shadow-md"
+                  title="Mark surahs learning / memorized"
+                >
+                  <BookOpen className="h-3.5 w-3.5" /> Hifz
+                </button>
+                <button
+                  onClick={() => setTargetsFor({ id: s.id, name: s.name })}
+                  className="inline-flex items-center justify-center gap-[6px] rounded-full border-[1px] border-primary/30 bg-primary/5 px-[12px] py-[6px] text-[12.5px] font-semibold leading-[16px] text-primary transition-colors hover:border-primary/60"
+                  title="Set targets and mark them completed"
+                >
+                  <Target className="h-3.5 w-3.5" /> Targets
+                </button>
+              </div>
+
               <div className="flex items-center justify-between pt-3 border-t border-border">
                 <p className="text-[11px] text-muted-foreground">
                   Since{" "}
@@ -178,14 +198,6 @@ export function StudentsManager({ initialStudents }: { initialStudents: Student[
                   })}
                 </p>
                 <div className="flex items-center gap-1">
-                  {/* Mark the surahs this student is learning / has memorized */}
-                  <button
-                    onClick={() => setHifzFor({ id: s.id, name: s.name })}
-                    className="mr-[4px] inline-flex items-center gap-[6px] rounded-full bg-gradient-to-r from-primary to-accent px-[12px] py-[6px] text-[12px] font-semibold leading-[16px] text-primary-foreground shadow-sm transition-shadow hover:shadow-md"
-                    title="Mark surahs learning / memorized"
-                  >
-                    <BookOpen className="h-3.5 w-3.5" /> Hifz
-                  </button>
                   <button
                     className="grid h-8 w-8 place-items-center rounded-full hover:bg-muted"
                     title="Message"
@@ -208,6 +220,9 @@ export function StudentsManager({ initialStudents }: { initialStudents: Student[
 
       {hifzFor && (
         <HifzModal studentId={hifzFor.id} studentName={hifzFor.name} onClose={() => setHifzFor(null)} />
+      )}
+      {targetsFor && (
+        <TargetsModal studentId={targetsFor.id} studentName={targetsFor.name} onClose={() => setTargetsFor(null)} />
       )}
 
       {filtered.length === 0 && (

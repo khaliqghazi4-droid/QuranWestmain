@@ -4,26 +4,9 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { SURAH_COUNT } from "@/lib/surahs";
+import { teachesStudent } from "@/lib/teacher-students";
 
 export const dynamic = "force-dynamic";
-
-// May this teacher see and mark this student's hifz? Yes when they teach
-// them: the course's lead teacher, the enrollment's teacher, or the teacher
-// of one of their booked classes.
-async function teachesStudent(teacherId: string, studentId: string) {
-  const link = await prisma.enrollment.findFirst({
-    where: {
-      studentId,
-      OR: [
-        { course: { teacherId } },
-        { teacherId },
-        { bookings: { some: { teacherId } } },
-      ],
-    },
-    select: { id: true },
-  });
-  return !!link;
-}
 
 // GET /api/students/[id]/hifz — the student's surah list
 // (admins, the student's teachers, and the student themself)
