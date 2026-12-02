@@ -1,9 +1,13 @@
+import * as React from "react";
 import Image from "next/image";
 import {
+  Bot,
   BookOpen,
   BookOpenCheck,
+  CalendarClock,
   CalendarDays,
   CheckCircle2,
+  CircleDashed,
   ClipboardCheck,
   GraduationCap,
   Lightbulb,
@@ -20,16 +24,18 @@ import { Avatar } from "@/components/avatar";
 import { IconBadge } from "@/components/dashboard/icon-badge";
 import { Empty, ReportCard, StatusPill } from "@/components/admin/student-report";
 import { formatTime12h } from "@/lib/timezones";
-import type { WeeklyReportData } from "@/lib/weekly-report";
+import type { PeriodReportData } from "@/lib/period-report";
 
-// One student's weekly report (loadWeeklyReport): the week's attendance,
-// lessons taught, homework, hifz and lessons, targets, points to go over at
-// home and the teachers' comments. Nothing here is written for the report:
-// it is what teachers recorded during the week. Laid out like the overall
-// report (glass cards); printing shows it alone (globals.css, .adm-report).
+// One student's report for a week, month or year (loadPeriodReport): the
+// period's classes and attendance, homework, lessons taught, hifz and
+// lessons, targets, points to go over at home and the teachers' comments.
+// Nothing here is written for the report: it is what teachers recorded.
+// The three share one layout; a yearly report groups its long lists by
+// month. Printing shows it alone (globals.css, .adm-report).
 // Sizes written out: Bootstrap's .text-sm/.text-xs have no line height.
 
 type Tone = "green" | "amber" | "red" | "muted";
+type ClassRow = PeriodReportData["classes"][number];
 
 const INK: Record<Tone, string> = {
   green: "text-emerald-600",
@@ -37,6 +43,8 @@ const INK: Record<Tone, string> = {
   red: "text-rose-600",
   muted: "text-muted-foreground",
 };
+
+const TITLE = { week: "Weekly progress report", month: "Monthly progress report", year: "Yearly progress report" };
 
 // Attendance: 90%+ green, 75–89% amber, below that red
 const attendanceTone = (pct: number | null): Tone =>
@@ -48,32 +56,49 @@ const plural = (n: number, word: string, words = `${word}s`) => `${n} ${n === 1 
 const utcDay = (iso: string, opts: Intl.DateTimeFormatOptions) =>
   new Date(iso).toLocaleDateString("en-GB", { timeZone: "UTC", ...opts });
 
-export function WeeklyReport({ data }: { data: WeeklyReportData }) {
-  const { student, week, courses, classes, attendance, homework, hifz, lessons, targets, targetsDone } = data;
+// A yearly report's lists, split by month; weeks and months stay one list
+function byMonth<T extends { date: string }>(rows: T[], yearly: boolean): { label: string | null; rows: T[] }[] {
+  if (!yearly) return rows.length ? [{ label: null, rows }] : [];
+  const groups: { label: string; rows: T[] }[] = [];
+  for (const r of rows) {
+    const label = utcDay(r.date, { month: "long", year: "numeric" });
+    const last = groups[groups.length - 1];
+    if (last?.label === label) last.rows.push(r);
+    else groups.push({ label, rows: [r] });
+  }
+  return groups;
+}
+
+export function PeriodReport({ data }: { data: PeriodReportData }) {
+  const { student, period, courses, classes, attendance, homework, hifz, lessons, targets, targetsDone } = data;
+  const word = period.kind; // "week" | "month" | "year"
+  const yearly = word === "year";
 
   const taught = classes.filter((c) => c.record?.lessonCovered);
   const homeworkSet = classes.filter((c) => c.record?.homeworkSet);
   const revision = classes.filter((c) => c.record?.revision);
   const comments = classes.filter((c) => c.record?.comment);
-  const teachers = Array.from(new Set(classes.map((c) => c.teacherName)));
+  const teachers = Array.from(new Set(classes.filter((c) => c.status !== "UPCOMING").map((c) => c.teacherName)));
   const targetsPct = targetsDone.total ? Math.round((targetsDone.done / targetsDone.total) * 100) : null;
+  const pending = classes.filter((c) => c.status === "PENDING").length;
+  const upcoming = classes.filter((c) => c.status === "UPCOMING").length;
 
   const figures: { label: string; value: string; tone: Tone; icon: LucideIcon }[] = [
     {
       label: "Attendance",
-      value: attendance.pct === null ? "—" : `${attendance.pct}%`,
+      value: attendance.pct === null ? "0%" : `${attendance.pct}%`,
       tone: attendanceTone(attendance.pct),
       icon: ClipboardCheck,
     },
     {
       label: "Homework done",
-      value: homework.pct === null ? "—" : `${homework.pct}%`,
+      value: homework.pct === null ? "0%" : `${homework.pct}%`,
       tone: workTone(homework.pct),
       icon: NotebookPen,
     },
     {
       label: "Targets done",
-      value: targetsDone.total ? `${targetsDone.done}/${targetsDone.total}` : "—",
+      value: targetsDone.total ? `${targetsDone.done}/${targetsDone.total}` : "0/0",
       tone: workTone(targetsPct),
       icon: Target,
     },
@@ -92,12 +117,24 @@ export function WeeklyReport({ data }: { data: WeeklyReportData }) {
   ];
 
   const targetGroups = [
-    { status: "COMPLETED", label: "Completed this week", tone: "green" as Tone },
+    { status: "COMPLETED", label: `Completed this ${word}`, tone: "green" as Tone },
     { status: "PENDING", label: "Pending", tone: "amber" as Tone },
     { status: "NOT_COMPLETED", label: "Not completed", tone: "red" as Tone },
   ]
     .map((g) => ({ ...g, items: targets.filter((t) => t.status === g.status) }))
     .filter((g) => g.items.length > 0);
+
+  // A list of day rows, with month headings in a yearly report
+  const dayList = (rows: ClassRow[], row: (c: ClassRow) => React.ReactNode) => (
+    <ul className="adm-rows divide-y divide-border border-t border-border">
+      {byMonth(rows, yearly).map((g) => (
+        <React.Fragment key={g.label ?? "all"}>
+          {g.label && <MonthHeading label={g.label} count={g.rows.length} />}
+          {g.rows.map(row)}
+        </React.Fragment>
+      ))}
+    </ul>
+  );
 
   return (
     // adm-report: what globals.css prints, on its own, when Print is pressed.
@@ -113,27 +150,27 @@ export function WeeklyReport({ data }: { data: WeeklyReportData }) {
             className="h-[48px] w-auto object-contain"
           />
           <div className="border-l border-border pl-[14px]">
-            <p className="text-[18px] font-bold leading-[24px]">Weekly progress report</p>
+            <p className="text-[18px] font-bold leading-[24px]">{TITLE[word]}</p>
             <p className="text-[12px] leading-[16px] text-muted-foreground">Quran West Academy</p>
           </div>
         </div>
-        <p className="text-right text-[13px] font-semibold leading-[18px]">{week.label}</p>
+        <p className="text-right text-[13px] font-semibold leading-[18px]">{period.label}</p>
       </div>
 
       <div className="space-y-[20px]">
-        {/* The student, the week, and the five headline figures */}
+        {/* The student, the period, and the five headline figures */}
         <section className="adm-glass overflow-hidden rounded-2xl border-[1px] border-border bg-card print:break-inside-avoid">
           <div className="flex flex-wrap items-center gap-[16px] px-[20px] py-[18px] sm:px-[24px]">
             <Avatar name={student.name} src={student.image} size={64} className="shadow-[0_10px_24px_-12px_rgb(0_0_0/0.45)]" />
             <div className="min-w-0 flex-1">
               <p className="text-[10px] font-bold uppercase leading-[14px] tracking-[0.12em] text-muted-foreground">
-                Weekly progress report
+                {TITLE[word]}
               </p>
               <h1 className="break-words text-[22px] font-bold leading-[28px]">{student.name}</h1>
               <div className="mt-[6px] flex flex-wrap items-center gap-[8px]">
                 <span className="inline-flex items-center gap-[6px] rounded-full bg-primary/10 py-[3px] pl-[3px] pr-[10px] text-[12px] font-semibold leading-[18px] text-primary">
                   <IconBadge icon={CalendarDays} size={18} />
-                  {week.label}
+                  {period.label}
                 </span>
                 {courses.map((c) => (
                   <span
@@ -152,8 +189,8 @@ export function WeeklyReport({ data }: { data: WeeklyReportData }) {
           </div>
           <p className="border-t border-border px-[20px] py-[12px] text-[13px] leading-[20px] text-muted-foreground sm:px-[24px]">
             {teachers.length
-              ? `This week's summary, put together from what ${teachers.join(" and ")} recorded in class.`
-              : "No classes were marked or recorded this week."}
+              ? `This ${word}'s summary, put together from what ${teachers.join(" and ")} recorded in class.`
+              : `No classes were marked or recorded this ${word}.`}
           </p>
           <div className="adm-rows grid grid-cols-2 border-t border-border sm:grid-cols-5">
             {figures.map((f, i) => (
@@ -176,45 +213,50 @@ export function WeeklyReport({ data }: { data: WeeklyReportData }) {
         </section>
 
         <div className="grid gap-[20px] lg:grid-cols-2">
-          {/* Every class of the week with its mark */}
+          {/* Every class of the period with its mark */}
           <ReportCard
             title="Attendance"
             count={attendance.marked}
             action={
-              attendance.termPct !== null && (
+              attendance.compare &&
+              attendance.compare.pct !== null && (
                 <span className="text-[12px] leading-[16px] text-muted-foreground">
-                  This term: <b className={INK[attendanceTone(attendance.termPct)]}>{attendance.termPct}%</b>
+                  {attendance.compare.label}:{" "}
+                  <b className={INK[attendanceTone(attendance.compare.pct)]}>{attendance.compare.pct}%</b>
                 </span>
               )
             }
           >
             {classes.length === 0 ? (
-              <Empty icon={ClipboardCheck}>No classes were marked this week.</Empty>
+              <Empty icon={ClipboardCheck}>No classes this {word}.</Empty>
             ) : (
               <>
-                {attendance.marked > 0 && (
-                  <p className="px-[20px] pb-[10px] text-[13px] leading-[18px] text-muted-foreground">
-                    {attendance.present} present · {attendance.late} late · {attendance.absent} absent, out of{" "}
-                    {plural(attendance.marked, "class", "classes")}. Late counts as attended.
-                  </p>
-                )}
-                <ul className="adm-rows divide-y divide-border border-t border-border">
-                  {classes.map((c) => (
-                    <li key={c.key} className="flex items-center gap-[12px] px-[20px] py-[10px] print:break-inside-avoid">
-                      <DayTile iso={c.date} />
-                      {/* Phones: the mark moves under the course name and the
-                          details wrap, so neither gets cut off */}
-                      <div className="min-w-0 flex-1">
-                        <p className="break-words text-[13.5px] font-semibold leading-[19px] sm:truncate">{c.courseName}</p>
-                        <p className="text-[12px] leading-[17px] text-muted-foreground sm:truncate">
-                          {utcDay(c.date, { weekday: "short" })} · {formatTime12h(c.startTime)} PKT · {c.teacherName}
-                        </p>
-                        <Mark status={c.status} className="mt-[4px] inline-flex sm:hidden" />
-                      </div>
-                      <Mark status={c.status} className="hidden sm:inline-flex" />
-                    </li>
-                  ))}
-                </ul>
+                <p className="px-[20px] pb-[10px] text-[13px] leading-[18px] text-muted-foreground">
+                  {attendance.marked > 0
+                    ? `${attendance.present} present · ${attendance.late} late · ${attendance.absent} absent, out of ${plural(
+                        attendance.marked,
+                        "class",
+                        "classes"
+                      )}. Late counts as attended.`
+                    : "No classes marked yet."}
+                  {pending > 0 && ` ${plural(pending, "class", "classes")} not marked yet.`}
+                  {upcoming > 0 && ` ${upcoming} upcoming.`}
+                </p>
+                {dayList(classes, (c) => (
+                  <li key={c.key} className="flex items-center gap-[12px] px-[20px] py-[10px] print:break-inside-avoid">
+                    <DayTile iso={c.date} />
+                    {/* Phones: the mark moves under the course name and the
+                        details wrap, so neither gets cut off */}
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words text-[13.5px] font-semibold leading-[19px] sm:truncate">{c.courseName}</p>
+                      <p className="text-[12px] leading-[17px] text-muted-foreground sm:truncate">
+                        {utcDay(c.date, { weekday: "short" })} · {formatTime12h(c.startTime)} PKT · {c.teacherName}
+                      </p>
+                      <Mark row={c} className="mt-[4px] flex sm:hidden" />
+                    </div>
+                    <Mark row={c} className="hidden sm:flex" />
+                  </li>
+                ))}
               </>
             )}
           </ReportCard>
@@ -226,21 +268,19 @@ export function WeeklyReport({ data }: { data: WeeklyReportData }) {
               <MiniStat label="Not done" value={String(homework.notDone)} tone={homework.notDone ? "red" : "muted"} />
               <MiniStat
                 label="Completion"
-                value={homework.pct === null ? "—" : `${homework.pct}%`}
+                value={homework.pct === null ? "0%" : `${homework.pct}%`}
                 tone={workTone(homework.pct)}
               />
             </div>
             <p className="px-[20px] pb-[8px] text-[10px] font-bold uppercase leading-[14px] tracking-[0.1em] text-muted-foreground">
-              Set this week
+              Set this {word}
             </p>
             {homeworkSet.length === 0 ? (
-              <Empty icon={NotebookPen}>No homework was set this week.</Empty>
+              <Empty icon={NotebookPen}>No homework was set this {word}.</Empty>
             ) : (
-              <ul className="adm-rows divide-y divide-border border-t border-border">
-                {homeworkSet.map((c) => (
-                  <NoteRow key={c.key} iso={c.date} course={c.courseName} text={c.record!.homeworkSet!} />
-                ))}
-              </ul>
+              dayList(homeworkSet, (c) => (
+                <NoteRow key={c.key} iso={c.date} course={c.courseName} text={c.record!.homeworkSet!} />
+              ))
             )}
           </ReportCard>
         </div>
@@ -248,19 +288,11 @@ export function WeeklyReport({ data }: { data: WeeklyReportData }) {
         {/* What each class covered */}
         <ReportCard title="Lessons taught" count={taught.length}>
           {taught.length === 0 ? (
-            <Empty icon={BookOpen}>No lessons were noted this week.</Empty>
+            <Empty icon={BookOpen}>No lessons were noted this {word}.</Empty>
           ) : (
-            <ul className="adm-rows divide-y divide-border border-t border-border">
-              {taught.map((c) => (
-                <NoteRow
-                  key={c.key}
-                  iso={c.date}
-                  course={c.courseName}
-                  sub={c.teacherName}
-                  text={c.record!.lessonCovered!}
-                />
-              ))}
-            </ul>
+            dayList(taught, (c) => (
+              <NoteRow key={c.key} iso={c.date} course={c.courseName} sub={c.teacherName} text={c.record!.lessonCovered!} />
+            ))
           )}
         </ReportCard>
 
@@ -275,8 +307,8 @@ export function WeeklyReport({ data }: { data: WeeklyReportData }) {
           >
             <div className="space-y-[14px] px-[20px] pb-[20px]">
               <ChipGroup
-                label="Memorised this week"
-                empty="No surah was completed this week."
+                label={`Memorised this ${word}`}
+                empty={`No surah was completed this ${word}.`}
                 tone="green"
                 items={hifz.memorized.map((s) => `${s.surah}. ${s.name}`)}
               />
@@ -291,7 +323,7 @@ export function WeeklyReport({ data }: { data: WeeklyReportData }) {
                   Lessons completed
                 </p>
                 {lessons.length === 0 ? (
-                  <p className="text-[13px] italic leading-[18px] text-muted-foreground">No lessons completed this week.</p>
+                  <p className="text-[13px] italic leading-[18px] text-muted-foreground">No lessons completed this {word}.</p>
                 ) : (
                   <ul className="space-y-[6px]">
                     {lessons.map((l) => (
@@ -311,7 +343,7 @@ export function WeeklyReport({ data }: { data: WeeklyReportData }) {
 
           <ReportCard title="Targets" count={targets.length}>
             {targetGroups.length === 0 ? (
-              <Empty icon={Target}>No targets set for this week.</Empty>
+              <Empty icon={Target}>No targets set for this {word}.</Empty>
             ) : (
               <div className="space-y-[14px] px-[20px] pb-[20px]">
                 {targetGroups.map((g) => (
@@ -339,7 +371,7 @@ export function WeeklyReport({ data }: { data: WeeklyReportData }) {
                               <p className="min-w-0 break-words text-[13.5px] font-semibold leading-[19px]">{t.title}</p>
                               {t.isNew && (
                                 <span className="rounded-full bg-primary/10 px-[7px] py-[1px] text-[10px] font-bold uppercase leading-[15px] tracking-[0.06em] text-primary">
-                                  New this week
+                                  New this {word}
                                 </span>
                               )}
                             </div>
@@ -365,34 +397,45 @@ export function WeeklyReport({ data }: { data: WeeklyReportData }) {
         {/* Only when a teacher noted something to practise */}
         {revision.length > 0 && (
           <ReportCard title="Points to go over at home" count={revision.length}>
-            <ul className="adm-rows divide-y divide-border border-t border-border">
-              {revision.map((c) => (
-                <NoteRow key={c.key} iso={c.date} course={c.courseName} text={c.record!.revision!} icon={Lightbulb} />
-              ))}
-            </ul>
+            {dayList(revision, (c) => (
+              <NoteRow key={c.key} iso={c.date} course={c.courseName} text={c.record!.revision!} icon={Lightbulb} />
+            ))}
           </ReportCard>
         )}
 
         <ReportCard title="Teacher's comments" count={comments.length}>
           {comments.length === 0 ? (
-            <Empty icon={MessageSquareText}>No comments were written this week.</Empty>
+            <Empty icon={MessageSquareText}>No comments were written this {word}.</Empty>
           ) : (
-            <div className="grid gap-[12px] px-[20px] pb-[20px] md:grid-cols-2">
-              {comments.map((c) => (
-                <div
-                  key={c.key}
-                  className="adm-tile rounded-xl border-[1px] border-border bg-background/60 p-[14px] print:break-inside-avoid"
-                >
-                  <div className="flex items-center gap-[10px]">
-                    <DayTile iso={c.date} />
-                    <div className="min-w-0">
-                      <p className="truncate text-[13px] font-semibold leading-[18px]">{c.courseName}</p>
-                      <p className="flex items-center gap-[4px] truncate text-[12px] leading-[17px] text-muted-foreground">
-                        <UserRound className="h-3 w-3 shrink-0" /> {c.teacherName}
-                      </p>
-                    </div>
+            <div className="space-y-[14px] px-[20px] pb-[20px]">
+              {byMonth(comments, yearly).map((g) => (
+                <div key={g.label ?? "all"}>
+                  {g.label && (
+                    <p className="mb-[8px] text-[10px] font-bold uppercase leading-[14px] tracking-[0.1em] text-muted-foreground">
+                      {g.label} · {g.rows.length}
+                    </p>
+                  )}
+                  <div className="grid gap-[12px] md:grid-cols-2">
+                    {g.rows.map((c) => (
+                      <div
+                        key={c.key}
+                        className="adm-tile rounded-xl border-[1px] border-border bg-background/60 p-[14px] print:break-inside-avoid"
+                      >
+                        <div className="flex items-center gap-[10px]">
+                          <DayTile iso={c.date} />
+                          <div className="min-w-0">
+                            <p className="truncate text-[13px] font-semibold leading-[18px]">{c.courseName}</p>
+                            <p className="flex items-center gap-[4px] truncate text-[12px] leading-[17px] text-muted-foreground">
+                              <UserRound className="h-3 w-3 shrink-0" /> {c.teacherName}
+                            </p>
+                          </div>
+                        </div>
+                        <p className="mt-[10px] whitespace-pre-line break-words text-[13.5px] leading-[21px]">
+                          {c.record!.comment}
+                        </p>
+                      </div>
+                    ))}
                   </div>
-                  <p className="mt-[10px] whitespace-pre-line break-words text-[13.5px] leading-[21px]">{c.record!.comment}</p>
                 </div>
               ))}
             </div>
@@ -408,22 +451,51 @@ export function WeeklyReport({ data }: { data: WeeklyReportData }) {
       </div>
 
       <p className="mt-[20px] hidden border-t border-border pt-[12px] text-center text-[11px] leading-[16px] text-muted-foreground print:block">
-        Quran West Academy · Weekly progress report · {week.label}
+        Quran West Academy · {TITLE[word]} · {period.label}
       </p>
     </div>
   );
 }
 
-// A class's attendance mark, or "Not marked" when only a record was saved
-function Mark({ status, className }: { status: WeeklyReportData["classes"][number]["status"]; className: string }) {
-  return status ? (
-    <StatusPill status={status} className={className} />
-  ) : (
-    <span
-      className={`shrink-0 items-center rounded-full bg-muted px-[9px] py-[2px] text-[11.5px] font-bold leading-[17px] text-muted-foreground ${className}`}
-    >
-      Not marked
+// A class's attendance: the mark (with "Auto" when the system marked it
+// Absent), or not marked yet / upcoming / not marked
+function Mark({ row, className }: { row: ClassRow; className: string }) {
+  const grey = (icon: LucideIcon, label: string) => {
+    const Icon = icon;
+    return (
+      <span className="inline-flex shrink-0 items-center gap-[4px] rounded-full bg-muted px-[9px] py-[2px] text-[11.5px] font-bold leading-[17px] text-muted-foreground">
+        <Icon className="h-3 w-3" /> {label}
+      </span>
+    );
+  };
+  return (
+    <span className={`shrink-0 flex-wrap items-center gap-[4px] ${className}`}>
+      {row.status === "PRESENT" || row.status === "LATE" || row.status === "ABSENT" ? (
+        <StatusPill status={row.status} />
+      ) : row.status === "UPCOMING" ? (
+        grey(CalendarClock, "Upcoming")
+      ) : row.status === "PENDING" ? (
+        grey(CircleDashed, "Not marked yet")
+      ) : (
+        grey(CircleDashed, "Not marked")
+      )}
+      {row.auto && (
+        <span
+          title="Marked absent automatically: the class was not marked within 24 hours"
+          className="inline-flex shrink-0 items-center gap-[3px] rounded-full bg-muted px-[7px] py-[2px] text-[10.5px] font-bold uppercase leading-[16px] tracking-[0.04em] text-muted-foreground"
+        >
+          <Bot className="h-3 w-3" /> Auto
+        </span>
+      )}
     </span>
+  );
+}
+
+function MonthHeading({ label, count }: { label: string; count: number }) {
+  return (
+    <li className="bg-muted/40 px-[20px] py-[7px] text-[10.5px] font-bold uppercase leading-[15px] tracking-[0.1em] text-muted-foreground print:break-after-avoid">
+      {label} · {count}
+    </li>
   );
 }
 

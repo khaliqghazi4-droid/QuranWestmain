@@ -2,32 +2,34 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
-import {
-  AlertCircle,
-  ArrowUpRight,
-  CalendarRange,
-  ChevronLeft,
-  ChevronRight,
-  FileText,
-  Loader2,
-  Mail,
-  Printer,
-  X,
-} from "lucide-react";
+import { AlertCircle, ArrowUpRight, FileText, Loader2, Mail, Printer, X } from "lucide-react";
 import { ReportAction, StudentReport, type StudentReportData } from "@/components/admin/student-report";
-import { WeeklyReport } from "@/components/admin/weekly-report";
-import type { WeeklyReportData } from "@/lib/weekly-report";
-import { addDaysYmd, mondayOf, thisWeekMonday, weekRangeLabel } from "@/lib/report-week";
+import { PeriodReport } from "@/components/admin/period-report";
+import { PeriodNav, ReportTabs, usePeriodReport } from "@/components/admin/period-report-controls";
+import type { PeriodKind } from "@/lib/report-period";
 
-type Tab = "overall" | "weekly";
+type Tab = PeriodKind | "overall";
+
+const TABS: { value: Tab; label: string }[] = [
+  { value: "week", label: "Weekly" },
+  { value: "month", label: "Monthly" },
+  { value: "year", label: "Yearly" },
+  { value: "overall", label: "Overall" },
+];
+const TITLE: Record<Tab, string> = {
+  week: "Weekly progress report",
+  month: "Monthly progress report",
+  year: "Yearly progress report",
+  overall: "Student progress report",
+};
 
 // A student's report in a pop-up, opened by the Reports page's "Report"
-// button. Two tabs: Overall (the same report as the student's own page) and
-// Weekly (one week, Monday to Sunday, from what teachers recorded; arrows
-// and a date box pick the week). Portalled into the dashboard shell, so
-// printing shows the open report alone (globals.css, .adm-report) rather
-// than the Reports page behind it; the shell keeps .admin-brand, so the
-// admin colours still apply.
+// button. Tabs: Weekly, Monthly and Yearly (one period, from what teachers
+// recorded; a dropdown of the student's periods since they were enrolled,
+// and arrows, pick an earlier one) and Overall (the same report as the
+// student's own page). Portalled into the dashboard shell, so printing shows
+// the open report alone (globals.css, .adm-report) rather than the Reports
+// page behind it; the shell keeps .admin-brand, so the admin colours apply.
 export function StudentReportModal({
   studentId,
   onClose,
@@ -40,15 +42,16 @@ export function StudentReportModal({
 }) {
   const isTeacher = viewer === "teacher";
   // Teachers come here for the weekly report; the admin's pop-up opens as before
-  const [tab, setTab] = React.useState<Tab>(isTeacher ? "weekly" : "overall");
+  const [tab, setTab] = React.useState<Tab>(isTeacher ? "week" : "overall");
   const [data, setData] = React.useState<StudentReportData | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const [week, setWeek] = React.useState(() => thisWeekMonday());
-  const [weekly, setWeekly] = React.useState<{ week: string; data: WeeklyReportData } | null>(null);
-  const [weeklyError, setWeeklyError] = React.useState<string | null>(null);
-  const currentWeek = thisWeekMonday();
+  // The period picked on each tab (its first day); null: the current one
+  const [picked, setPicked] = React.useState<Record<PeriodKind, string | null>>({ week: null, month: null, year: null });
+  const kind = tab === "overall" ? null : tab;
+  const pickedDate = kind ? picked[kind] : null;
+  const period = usePeriodReport(studentId, kind, pickedDate);
 
-  // Each tab loads when first opened
+  // The Overall tab loads when first opened
   React.useEffect(() => {
     if (tab !== "overall" || data || error) return;
     fetch(`/api/students/${studentId}/report`)
@@ -61,50 +64,14 @@ export function StudentReportModal({
   }, [studentId, tab, data, error]);
 
   React.useEffect(() => {
-    if (tab !== "weekly") return;
-    let cancelled = false;
-    setWeeklyError(null);
-    fetch(`/api/students/${studentId}/weekly-report?week=${week}`)
-      .then((r) => r.json())
-      .then((d) => {
-        if (cancelled) return;
-        if (d.error) setWeeklyError(d.error);
-        else setWeekly({ week, data: d });
-      })
-      .catch(() => !cancelled && setWeeklyError("Failed to load the weekly report"));
-    return () => {
-      cancelled = true;
-    };
-  }, [studentId, tab, week]);
-
-  React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const weeklyReady = weekly?.week === week ? weekly.data : null;
-  const ready = tab === "overall" ? !!data : !!weeklyReady;
-  const shownError = tab === "overall" ? error : weeklyError;
-  const name = data?.student.name ?? weekly?.data.student.name;
-
-  const tabBtn = (t: Tab, label: string) => (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={tab === t}
-      onClick={() => setTab(t)}
-      className={`rounded-full px-[14px] py-[6px] text-[13px] font-semibold leading-[18px] transition-all ${
-        tab === t
-          ? "adm-badge bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-sm"
-          : "text-muted-foreground hover:text-foreground"
-      }`}
-    >
-      {label}
-    </button>
-  );
-  const roundBtn =
-    "grid h-8 w-8 shrink-0 place-items-center rounded-full border-[1px] border-border bg-background text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary disabled:pointer-events-none disabled:opacity-40";
+  const ready = tab === "overall" ? !!data : !!period.report;
+  const shownError = tab === "overall" ? error : period.error;
+  const name = data?.student.name ?? period.latest?.student.name;
 
   // The overlay scrolls itself, so the page behind needs no lock
   return createPortal(
@@ -126,9 +93,7 @@ export function StudentReportModal({
                 <FileText className="h-[17px] w-[17px]" />
               </span>
               <div className="mr-auto min-w-0">
-                <h2 className="truncate text-[15px] font-bold leading-[20px]">
-                  {tab === "weekly" ? "Weekly progress report" : "Student progress report"}
-                </h2>
+                <h2 className="truncate text-[15px] font-bold leading-[20px]">{TITLE[tab]}</h2>
                 <p className="truncate text-[12px] leading-[16px] text-muted-foreground">{name ?? "Loading…"}</p>
               </div>
               <button
@@ -149,55 +114,17 @@ export function StudentReportModal({
               </button>
             </div>
 
-            {/* The two tabs; on Weekly, the week and arrows beside them */}
+            {/* The tabs; on Weekly / Monthly / Yearly, the period beside them */}
             <div className="flex flex-wrap items-center gap-x-[12px] gap-y-[8px] border-t border-border px-[16px] py-[10px] sm:px-[24px]">
-              <div role="tablist" className="adm-seg inline-flex rounded-full bg-muted p-[3px]">
-                {tabBtn("weekly", "Weekly")}
-                {tabBtn("overall", "Overall")}
-              </div>
-              {tab === "weekly" && (
-                <div className="flex min-w-0 flex-wrap items-center gap-[6px] sm:ml-auto">
-                  <button
-                    type="button"
-                    onClick={() => setWeek(addDaysYmd(week, -7))}
-                    aria-label="Previous week"
-                    title="Previous week"
-                    className={roundBtn}
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </button>
-                  <label className="relative inline-flex cursor-pointer items-center gap-[6px] rounded-full border-[1px] border-border bg-background px-[12px] py-[5px] text-[13px] font-semibold leading-[18px]">
-                    <CalendarRange className="h-3.5 w-3.5 text-primary" />
-                    {weekRangeLabel(week)}
-                    {/* The whole pill opens the date picker; any day picks its week */}
-                    <input
-                      type="date"
-                      value={week}
-                      onChange={(e) => e.target.value && setWeek(mondayOf(e.target.value))}
-                      aria-label="Pick a week"
-                      className="absolute inset-0 h-full w-full cursor-pointer opacity-[0]"
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setWeek(addDaysYmd(week, 7))}
-                    disabled={week >= currentWeek}
-                    aria-label="Next week"
-                    title="Next week"
-                    className={roundBtn}
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                  {week !== currentWeek && (
-                    <button
-                      type="button"
-                      onClick={() => setWeek(currentWeek)}
-                      className="rounded-full px-[10px] py-[5px] text-[12.5px] font-semibold leading-[18px] text-primary hover:underline"
-                    >
-                      This week
-                    </button>
-                  )}
-                </div>
+              <ReportTabs tabs={TABS} value={tab} onChange={setTab} />
+              {kind && (
+                <PeriodNav
+                  kind={kind}
+                  latest={period.latest}
+                  date={pickedDate}
+                  onPick={(start) => setPicked((p) => ({ ...p, [kind]: start }))}
+                  className="sm:ml-auto"
+                />
               )}
             </div>
           </div>
@@ -216,8 +143,8 @@ export function StudentReportModal({
                 <Loader2 className="h-7 w-7 animate-spin text-primary" />
                 <p className="mt-[10px] text-[13px] leading-[18px] text-muted-foreground">Loading report…</p>
               </div>
-            ) : tab === "weekly" ? (
-              <WeeklyReport data={weeklyReady!} />
+            ) : kind && period.report ? (
+              <PeriodReport data={period.report} />
             ) : (
               <StudentReport
                 data={data!}

@@ -213,3 +213,44 @@ function escapeHtml(s: string) {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 }
+
+// ---- Report emails (src/lib/report-emails.ts) ----
+
+// Is sending set up? Without RESEND_API_KEY nothing goes out; from Resend's
+// test address (onboarding@resend.dev) Resend only delivers to the account
+// owner, so parents get nothing until a domain is verified and EMAIL_FROM set.
+export function emailSetup() {
+  return {
+    configured: !!resend,
+    from: fromAddress,
+    testAddress: /@resend\.dev>?$/i.test(fromAddress.trim()),
+  };
+}
+
+export type OutgoingEmail = { to: string[]; subject: string; html: string; text: string };
+
+// Sends the emails in batches (Resend takes up to 100 per call and a couple
+// of calls a second); returns, in order, whether each one went
+export async function sendBatchEmails(emails: OutgoingEmail[]): Promise<{ ok: boolean; error: string | null }[]> {
+  if (!resend) return emails.map(() => ({ ok: false, error: "Email service not configured (RESEND_API_KEY)" }));
+  const results: { ok: boolean; error: string | null }[] = [];
+  const CHUNK = 50;
+  for (let i = 0; i < emails.length; i += CHUNK) {
+    const chunk = emails.slice(i, i + CHUNK);
+    try {
+      const { error } = await resend.batch.send(
+        chunk.map((e) => ({ from: fromAddress, to: e.to, replyTo: contactInbox, subject: e.subject, html: e.html, text: e.text }))
+      );
+      const msg = error ? (error as { message?: string }).message ?? "Send failed" : null;
+      if (error) console.error("Resend batch error:", error);
+      chunk.forEach(() => results.push({ ok: !error, error: msg }));
+    } catch (e) {
+      console.error("Resend batch exception:", e);
+      chunk.forEach(() => results.push({ ok: false, error: e instanceof Error ? e.message : "Send failed" }));
+    }
+    if (i + CHUNK < emails.length) await new Promise((r) => setTimeout(r, 700));
+  }
+  return results;
+}
+
+export { escapeHtml };

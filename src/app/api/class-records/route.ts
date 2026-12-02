@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { getServerSession, type Session } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { isYmd } from "@/lib/report-week";
+import { isYmd } from "@/lib/report-period";
 
 export const dynamic = "force-dynamic";
 

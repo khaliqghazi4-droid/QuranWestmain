@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { AttendanceBoard, type AttendanceRow } from "./attendance-board";
 import { StudentHistoryView, type StudentHistoryRow } from "./student-history";
+import { ensureAutoAbsent } from "@/lib/auto-absent";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,8 @@ export default async function TeacherAttendancePage({
   searchParams: { date?: string; student?: string };
 }) {
   const session = await getServerSession(authOptions);
+  // Classes unmarked for 24 hours are marked Absent first (src/lib/auto-absent.ts)
+  await ensureAutoAbsent();
   if (!session?.user) return null;
 
   const teacherId = session.user.id;
@@ -79,6 +82,7 @@ export default async function TeacherAttendancePage({
         startTime: b.startTime,
         courseName: b.enrollment.course.name,
         status: r.status,
+        auto: r.autoMarked,
         markedAt: r.markedAt.toISOString(),
       };
     });
@@ -131,6 +135,7 @@ export default async function TeacherAttendancePage({
     courseName: b.enrollment.course.name,
     startTime: b.startTime,
     status: b.attendance[0]?.status ?? null,
+    auto: b.attendance[0]?.autoMarked ?? false,
     hasRecord: b.records.length > 0,
   }));
 

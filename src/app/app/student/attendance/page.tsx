@@ -5,6 +5,7 @@ import { CheckCircle2, XCircle, Clock, ClipboardCheck, TrendingUp } from "lucide
 import { StatTiles } from "@/components/admin/stat-tiles";
 import { Empty, ReportCard, StatusPill } from "@/components/admin/student-report";
 import { formatTime12h } from "@/lib/timezones";
+import { ensureAutoAbsent } from "@/lib/auto-absent";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,8 @@ const utcDay = (d: Date, opts: Intl.DateTimeFormatOptions) =>
 
 export default async function StudentAttendance() {
   const viewer = await getStudentViewer();
+  // Classes unmarked for 24 hours are marked Absent first (src/lib/auto-absent.ts)
+  await ensureAutoAbsent();
   if (!viewer) return null;
 
   // What teachers mark after each booked class (BookingAttendance), the same

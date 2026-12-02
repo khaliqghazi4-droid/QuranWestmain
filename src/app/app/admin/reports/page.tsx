@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { ACTIVE_STUDENT } from "@/lib/auth";
 import { ProgressReports } from "./progress-reports";
 import { ReportsHeader, ReportsShell } from "./shell";
+import { ensureAutoAbsent } from "@/lib/auto-absent";
 
 // The same students as the Students page (ACTIVE_STUDENT). Attendance is what
 // teachers mark against each booked class (BookingAttendance); the older
@@ -62,6 +63,8 @@ export default function AdminReportsPage() {
 const attended = (status: string) => status === "PRESENT" || status === "LATE";
 
 async function ReportsData() {
+  // Classes unmarked for 24 hours are marked Absent first (src/lib/auto-absent.ts)
+  await ensureAutoAbsent();
   const { students, lessonCompletions } = await getCachedReportsData();
   const completionsByStudent = new Map(lessonCompletions.map((lc) => [lc.studentId, lc._count.id]));
 

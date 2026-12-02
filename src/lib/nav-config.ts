@@ -18,6 +18,7 @@ import {
   Inbox,
   CalendarCheck,
   Film,
+  Mail,
   Video,
   type LucideIcon,
 } from "lucide-react";
@@ -38,6 +39,7 @@ export const navConfig: Record<Role, NavItem[]> = {
     { href: "/app/student/schedule", label: "Schedule", icon: Calendar },
     { href: "/app/student/attendance", label: "Attendance", icon: ClipboardCheck },
     { href: "/app/student/progress", label: "Progress", icon: LineChart },
+    { href: "/app/student/reports", label: "Reports", icon: FileText },
     { href: "/app/student/notes", label: "Notes", icon: StickyNote },
     { href: "/app/student/quran", label: "Quran Reader", icon: BookMarked },
     { href: "/app/student/messages", label: "Messages", icon: MessageSquare },
@@ -68,6 +70,7 @@ export const navConfig: Record<Role, NavItem[]> = {
     { href: "/app/admin/courses", label: "Courses", icon: BookOpen },
     { href: "/app/admin/payments", label: "Payments", icon: DollarSign },
     { href: "/app/admin/reports", label: "Reports", icon: LineChart },
+    { href: "/app/admin/report-emails", label: "Report Emails", icon: Mail },
     { href: "/app/admin/recordings", label: "Class Recordings", icon: Film },
     { href: "/app/admin/messages", label: "Messages", icon: MessageSquare },
     { href: "/app/admin/settings", label: "Settings", icon: Settings },

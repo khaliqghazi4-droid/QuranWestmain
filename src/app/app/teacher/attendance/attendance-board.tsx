@@ -15,6 +15,7 @@ import {
   CircleDashed,
   Download,
   NotebookPen,
+  Bot,
 } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { ClassRecordModal } from "@/components/teacher/class-record-modal";
@@ -31,6 +32,8 @@ export type AttendanceRow = {
   courseName: string;
   startTime: string;
   status: "PRESENT" | "ABSENT" | "LATE" | null;
+  // Absent marked by the system: nobody marked the class within 24 hours
+  auto: boolean;
   // a class record (lesson, homework, comment…) is saved for this day
   hasRecord: boolean;
 };
@@ -222,6 +225,11 @@ function Row({ row, date }: { row: AttendanceRow; date: string }) {
         <p className="text-[12px] leading-[17px] text-muted-foreground">
           {formatSlotRange(row.startTime)} PKT · {row.courseName}
         </p>
+        {row.auto && row.status === "ABSENT" && (
+          <p className="mt-[4px] inline-flex items-center gap-[5px] rounded-full bg-muted px-[9px] py-[2px] text-[11.5px] font-semibold leading-[16px] text-muted-foreground">
+            <Bot className="h-3.5 w-3.5 shrink-0" /> Auto absent: not marked within 24 hours
+          </p>
+        )}
         {/* The class record for the weekly report: only once the student came */}
         {attended && (
           <button

@@ -55,7 +55,8 @@ export async function POST(req: Request) {
 
     const record = await prisma.bookingAttendance.upsert({
       where: { bookingSlotId_date: { bookingSlotId, date: dateUTC } },
-      update: { status, markedAt: new Date() },
+      // a teacher's own mark replaces an automatic Absent
+      update: { status, markedAt: new Date(), autoMarked: false },
       create: {
         bookingSlotId,
         date: dateUTC,

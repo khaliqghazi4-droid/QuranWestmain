@@ -66,6 +66,7 @@ model User {
   emailVerified DateTime?
   accessExpiresAt DateTime? // free-trial logins: sign-in and sessions stop working after this; null = no limit
   suspendedAt     DateTime? // set by the admin; blocks sign-in and ends open sessions until cleared
+  parentEmails    String[]  @default([]) // students: where their report emails also go (admin, Report Emails page)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -84,6 +85,7 @@ model User {
   classRecords          ClassRecord[]   @relation("ClassRecordStudent")
   writtenClassRecords   ClassRecord[]   @relation("ClassRecordTeacher")
   targets               StudentTarget[] @relation("TargetStudent")
+  reportEmails          ReportEmail[]   @relation("ReportEmailStudent")
   setTargets            StudentTarget[] @relation("TargetSetBy")
   workdayAttendance     TeacherAttendance[] @relation("TeacherWorkdayAttendance")
   notes                 TeacherNote[]       @relation("TeacherNotes")
@@ -127,6 +129,9 @@ model BookingAttendance {
   date          DateTime         // PKT calendar day at 00:00 UTC
   status        AttendanceStatus
   markedAt      DateTime         @default(now())
+  // Set by the system: the class went unmarked for 24 hours after it ended,
+  // so it was marked Absent (src/lib/auto-absent.ts). A teacher's own mark clears it.
+  autoMarked    Boolean          @default(false)
 
   bookingSlot BookingSlot @relation(fields: [bookingSlotId], references: [id], onDelete: Cascade)
   student     User        @relation("BookingAttendanceStudent", fields: [studentId], references: [id], onDelete: Cascade)
@@ -537,6 +542,62 @@ model StudentTarget {
 
   @@index([studentId])
   @@index([setById])
+}
+
+// One report email to one student's family: which report (kind "week" or
+// "month", and the period's first day), who it went to, and how it went.
+// A SENT row for the same student, kind and period means it isn't sent again
+// unless an admin resends it. Written by src/lib/report-emails.ts.
+model ReportEmail {
+  id          String   @id @default(cuid())
+  studentId   String
+  kind        String   // "week" | "month"
+  periodStart DateTime // the period's first day at 00:00 UTC
+  recipients  String[]
+  status      String   // "SENT" | "FAILED"
+  error       String?
+  runId       String?
+  sentById    String?  // null: the scheduled send
+  sentAt      DateTime @default(now())
+
+  student User       @relation("ReportEmailStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  run     ReportRun? @relation(fields: [runId], references: [id], onDelete: SetNull)
+
+  @@index([studentId, kind, periodStart])
+  @@index([kind, periodStart])
+}
+
+// One send: scheduled, everyone by an admin, or one student. While a run is
+// RUNNING another isn't started. `details`: per student, sent / skipped and why.
+model ReportRun {
+  id          String    @id @default(cuid())
+  kind        String    // "week" | "month"
+  periodStart DateTime
+  trigger     String    // "scheduled" | "manual" | "single"
+  startedById String?
+  startedBy   String?   // the name, for the history list
+  status      String    @default("RUNNING") // RUNNING | DONE | FAILED
+  sent        Int       @default(0)
+  skipped     Int       @default(0)
+  failed      Int       @default(0)
+  details     Json?
+  startedAt   DateTime  @default(now())
+  finishedAt  DateTime?
+
+  emails ReportEmail[]
+
+  @@index([startedAt])
+}
+
+// The report emails' settings: one row, id "default"
+model ReportEmailSettings {
+  id             String   @id @default("default")
+  autoSend       Boolean  @default(true)  // the Monday / 1st-of-month sends
+  skipEmpty      Boolean  @default(true)  // no email when nothing was recorded
+  includeParents Boolean  @default(true)  // also to the parent emails
+  opening        String?  @db.Text        // null: the default wording
+  closing        String?  @db.Text
+  updatedAt      DateTime @updatedAt
 }
 
 model PasswordResetToken {

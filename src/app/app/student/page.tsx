@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { CountUp } from "@/components/count-up";
 import { trialMeetingLink } from "@/lib/meeting";
+import { WeekReportCard } from "./week-report-card";
 
 export const revalidate = 30;
 
@@ -40,8 +41,10 @@ export default async function StudentDashboard() {
       include: { course: { include: { teacher: { select: { name: true } } } } },
       orderBy: { startedAt: "desc" },
     }),
-    prisma.attendance.count({
-      where: { studentId: userId, status: "PRESENT" },
+    // What teachers mark on each booked class (the old Attendance table is no
+    // longer written to); a late student still came
+    prisma.bookingAttendance.count({
+      where: { studentId: userId, status: { in: ["PRESENT", "LATE"] } },
     }),
     prisma.user.findUnique({ where: { id: userId }, select: { email: true, accessExpiresAt: true } }),
   ]);
@@ -169,6 +172,9 @@ export default async function StudentDashboard() {
           )}
         </div>
       )}
+
+      {/* This week's report (the full one is on Reports), once enrolled */}
+      {enrolledCount > 0 && <WeekReportCard studentId={userId} />}
 
       {/* Admin card style: glass card, small title with its bar, a pill link, items as tiles */}
       <div className="adm-glass rounded-xl border border-border bg-card p-3">

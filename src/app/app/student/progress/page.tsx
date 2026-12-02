@@ -18,6 +18,7 @@ import { StatTiles } from "@/components/admin/stat-tiles";
 import { Empty, ReportCard } from "@/components/admin/student-report";
 import { IconBadge } from "@/components/dashboard/icon-badge";
 import { SURAHS, SURAH_COUNT } from "@/lib/surahs";
+import { ensureAutoAbsent } from "@/lib/auto-absent";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,8 @@ const fmtDate = (d: Date) =>
 
 export default async function StudentProgress() {
   const viewer = await getStudentViewer();
+  // Classes unmarked for 24 hours are marked Absent first (src/lib/auto-absent.ts)
+  await ensureAutoAbsent();
   if (!viewer) return null;
 
   // All real: surahs the teacher marked (SurahProgress), lessons completed,

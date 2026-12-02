@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import type { StudentReportData } from "@/components/admin/student-report";
+import { ensureAutoAbsent } from "@/lib/auto-absent";
 
 const RECENT_MARKS = 10;
 
@@ -9,6 +10,8 @@ const RECENT_MARKS = 10;
 // (BookingAttendance); the older per-class Attendance table is no longer
 // written to.
 export async function loadStudentReport(id: string): Promise<StudentReportData | null> {
+  // Classes unmarked for 24 hours are marked Absent first (src/lib/auto-absent.ts)
+  await ensureAutoAbsent();
   const student = await prisma.user.findUnique({
     where: { id },
     select: {

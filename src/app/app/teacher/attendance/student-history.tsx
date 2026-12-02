@@ -15,6 +15,7 @@ export type StudentHistoryRow = {
   startTime: string; // HH:MM PKT
   courseName: string;
   status: "PRESENT" | "ABSENT" | "LATE";
+  auto: boolean; // Absent marked by the system after 24 hours
   markedAt: string; // ISO
 };
 
@@ -186,7 +187,9 @@ export function StudentHistoryView({
                       <td className="px-[20px] py-[12px]">
                         <StatusPill status={r.status} />
                       </td>
-                      <td className="whitespace-nowrap px-[20px] py-[12px] text-muted-foreground">{fmtMarked(r.markedAt)}</td>
+                      <td className="whitespace-nowrap px-[20px] py-[12px] text-muted-foreground">
+                        {r.auto ? "Automatically, after 24 hours" : fmtMarked(r.markedAt)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -204,7 +207,8 @@ export function StudentHistoryView({
                   <p className="text-[12px] leading-[17px] text-muted-foreground">
                     {formatSlotRange(r.startTime)} PKT · {r.courseName}
                   </p>
-                  <p className="text-[11px] leading-[15px] text-muted-foreground">Marked {fmtMarked(r.markedAt)}</p>
+                  <p className="text-[11px] leading-[15px] text-muted-foreground">{r.auto ? "Marked absent automatically after 24 hours" : `Marked ${fmtMarked(r.markedAt)}`}
+                  </p>
                 </li>
               ))}
             </ul>

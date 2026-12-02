@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { isYmd } from "@/lib/report-week";
+import { isYmd } from "@/lib/report-period";
 
 // Student targets (StudentTarget): the shape the API returns and checks its
 // input against. Shared by /api/students/[id]/targets and /api/targets/[id].

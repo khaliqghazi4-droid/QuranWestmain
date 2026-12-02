@@ -6,6 +6,7 @@ import { ACTIVE_STUDENT, authOptions } from "@/lib/auth";
 import { taughtBy } from "@/lib/teacher-students";
 import { ProgressReports } from "@/app/app/admin/reports/progress-reports";
 import { TeacherReportsHeader, TeacherReportsShell } from "./shell";
+import { ensureAutoAbsent } from "@/lib/auto-absent";
 
 // The admin's Reports page, narrowed to the students this teacher teaches
 // (the same check as their hifz marks and the report pop-up's API). The
@@ -61,6 +62,8 @@ export default function TeacherReportsPage() {
 const attended = (status: string) => status === "PRESENT" || status === "LATE";
 
 async function ReportsData() {
+  // Classes unmarked for 24 hours are marked Absent first (src/lib/auto-absent.ts)
+  await ensureAutoAbsent();
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return null;
 
