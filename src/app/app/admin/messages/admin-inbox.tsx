@@ -23,20 +23,21 @@ type Conversation = {
   partnerName: string;
   partnerRole: string;
   partnerImage: string | null;
-  lastMessage: string;
-  lastAt: string;
+  // null: no messages yet (every student and teacher is listed)
+  lastMessage: string | null;
+  lastAt: string | null;
   unreadCount: number;
   lastFromMe: boolean;
   lastRead: boolean;
 };
 
 // The chips under the search, as in WhatsApp. "Needs reply": they wrote last
-// and the admin hasn't answered yet.
+// and the admin hasn't answered yet (not someone with no messages at all).
 type Filter = "all" | "unread" | "reply" | "teachers" | "students";
 const FILTERS: { key: Filter; label: string; test: (c: Conversation) => boolean }[] = [
   { key: "all", label: "All", test: () => true },
   { key: "unread", label: "Unread", test: (c) => c.unreadCount > 0 },
-  { key: "reply", label: "Needs reply", test: (c) => !c.lastFromMe },
+  { key: "reply", label: "Needs reply", test: (c) => c.lastAt !== null && !c.lastFromMe },
   { key: "teachers", label: "Teachers", test: (c) => c.partnerRole === "TEACHER" },
   { key: "students", label: "Students", test: (c) => c.partnerRole === "STUDENT" },
 ];
@@ -168,13 +169,14 @@ export function AdminInbox({
             }
           : c
       )
-      .sort((a, b) => b.lastAt.localeCompare(a.lastAt));
+      .sort(byRecent);
   }, [conversations, messages, activeThread, currentUserId]);
 
+  const chatCount = conversations.filter((c) => c.lastAt !== null).length;
   const chips = FILTERS.find((f) => f.key === filter) ?? FILTERS[0];
   const counts = {
     unread: shownConversations.filter((c) => c.unreadCount > 0).length,
-    reply: shownConversations.filter((c) => !c.lastFromMe).length,
+    reply: shownConversations.filter((c) => c.lastAt !== null && !c.lastFromMe).length,
   };
   const filtered = shownConversations.filter(
     (c) => (chips.test(c) || c.partnerId === kept) && c.partnerName.toLowerCase().includes(query.toLowerCase())
@@ -226,7 +228,8 @@ export function AdminInbox({
             <div className={`mb-[10px] mt-[4px] flex items-baseline justify-between gap-[8px] px-[4px] ${compact ? "lg:hidden" : ""}`}>
               <h2 className="text-[18px] font-bold leading-[24px]">Chats</h2>
               <span className="text-[11.5px] leading-[16px] text-muted-foreground">
-                {conversations.length} {conversations.length === 1 ? "conversation" : "conversations"}
+                {chatCount} {chatCount === 1 ? "conversation" : "conversations"} · {conversations.length}{" "}
+                {conversations.length === 1 ? "person" : "people"}
               </span>
             </div>
             {compact && (
@@ -334,7 +337,7 @@ export function AdminInbox({
                         <span
                           className={`text-[10px] shrink-0 ${unread ? "font-bold text-primary" : "text-muted-foreground"}`}
                         >
-                          {timeAgo(c.lastAt)}
+                          {c.lastAt ? timeAgo(c.lastAt) : ""}
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5 mt-0.5">
@@ -355,8 +358,14 @@ export function AdminInbox({
                             unread ? "font-semibold text-foreground" : "text-muted-foreground"
                           }`}
                         >
-                          {c.lastFromMe && "You: "}
-                          {c.lastMessage}
+                          {c.lastMessage === null ? (
+                            <span className="italic">No messages yet</span>
+                          ) : (
+                            <>
+                              {c.lastFromMe && "You: "}
+                              {c.lastMessage}
+                            </>
+                          )}
                         </p>
                       </div>
                     </div>
@@ -463,6 +472,13 @@ export function AdminInbox({
       </div>
     </div>
   );
+}
+
+// Chats first, newest at the top; then those with no messages, A to Z
+function byRecent(a: Conversation, b: Conversation) {
+  if (a.lastAt && b.lastAt) return b.lastAt.localeCompare(a.lastAt);
+  if (a.lastAt || b.lastAt) return a.lastAt ? -1 : 1;
+  return a.partnerName.localeCompare(b.partnerName);
 }
 
 function timeAgo(iso: string) {

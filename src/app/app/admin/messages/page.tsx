@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { ACTIVE_STUDENT, authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { AdminInbox } from "./admin-inbox";
 import {
@@ -40,8 +40,9 @@ async function MessagesData({ searchParams }: { searchParams: { with?: string } 
     partnerName: string;
     partnerRole: string;
     partnerImage: string | null;
-    lastMessage: string;
-    lastAt: string;
+    // null: no messages yet (everyone is listed, chatted with or not)
+    lastMessage: string | null;
+    lastAt: string | null;
     unreadCount: number;
     // the last message was the admin's, and whether the other side has read it
     lastFromMe: boolean;
@@ -58,7 +59,7 @@ async function MessagesData({ searchParams }: { searchParams: { with?: string } 
     const activeId = searchParams.with;
     // Everything in one parallel round: the DB is far away (~250ms a query),
     // so running these one after another made opening a chat slow
-    const [messages, partner, thread] = await Promise.all([
+    const [messages, people, partner, thread] = await Promise.all([
       // Only what the conversation list needs, not whole message rows
       prisma.message.findMany({
         where: { OR: [{ senderId: me }, { receiverId: me }] },
@@ -73,6 +74,13 @@ async function MessagesData({ searchParams }: { searchParams: { with?: string } 
           sender: { select: { id: true, name: true, role: true, image: true } },
           receiver: { select: { id: true, name: true, role: true, image: true } },
         },
+      }),
+      // Every student (as on the Students page) and teacher, so the admin can
+      // start a chat with anyone, not only those who wrote first
+      prisma.user.findMany({
+        where: { OR: [ACTIVE_STUDENT, { role: "TEACHER" }] },
+        select: { id: true, name: true, role: true, image: true },
+        orderBy: { name: "asc" },
       }),
       activeId
         ? prisma.user.findUnique({
@@ -123,6 +131,21 @@ async function MessagesData({ searchParams }: { searchParams: { with?: string } 
           lastRead: m.read,
         });
       }
+    }
+    // Chats first (newest at the top), then everyone not written to yet, A to Z
+    for (const p of people) {
+      if (p.id === me || map.has(p.id)) continue;
+      map.set(p.id, {
+        partnerId: p.id,
+        partnerName: p.name,
+        partnerRole: p.role,
+        partnerImage: p.image,
+        lastMessage: null,
+        lastAt: null,
+        unreadCount: 0,
+        lastFromMe: false,
+        lastRead: false,
+      });
     }
     conversations = Array.from(map.values());
 
