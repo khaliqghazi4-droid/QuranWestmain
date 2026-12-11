@@ -30,6 +30,7 @@ import {
   leadClass,
 } from "@/components/lux/effects";
 import EnrollModal from "@/components/enroll-modal";
+import { WHATSAPP_URL } from "@/components/WhatsappButton";
 import { siteConfig } from "@/lib/siteConfig";
 
 const EMAIL = "info@quranwest.com";
@@ -37,7 +38,7 @@ const PK_PHONE = { display: "+92 3188 068074", tel: "+923188068074" };
 const UK_ADDRESS =
   "Watford Education Centre, Leavesden Road, Watford, WD24 5ER, United Kingdom";
 const PK_ADDRESS =
-  "372-B, Block B, People's Colony No 1, Faisalabad, 38000, Pakistan";
+  "371-B, Block B, People's Colony No 1, Faisalabad, 38000, Pakistan";
 const REPLY_TIME = "[24 hours]";
 const OFFICE_HOURS = "[Monday to Sunday, 9am to 10pm]";
 
@@ -51,6 +52,8 @@ const CONTACT_METHODS = [
     label: "WhatsApp",
     value: "Chat with us",
     note: "Best for every family, wherever you live.",
+    href: WHATSAPP_URL,
+    external: true,
     main: true,
   },
   {
@@ -587,6 +590,9 @@ function ContactForm() {
               {REPLY_TIME}, usually on WhatsApp. Want a faster answer?
             </p>
             <a
+              href={WHATSAPP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
               className="mt-[14px] inline-flex items-center gap-[8px] text-[15px] font-semibold !text-[#9B7930] !no-underline hover:!text-[#0B1A37]"
             >
               <FaWhatsapp aria-hidden="true" /> Message us on WhatsApp now →
@@ -913,6 +919,9 @@ const Page = () => {
               className="mt-[28px] flex flex-col items-center justify-center gap-[12px] sm:flex-row"
             >
               <a
+                href={WHATSAPP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
                 className={`${BTN} btn-secondary w-full hover:!shadow-[0_0_0_4px_rgba(238,204,101,0.22),0_0_32px_6px_rgba(238,204,101,0.5)] sm:w-auto`}
               >
                 Message us on WhatsApp

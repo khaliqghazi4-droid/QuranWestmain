@@ -15,6 +15,7 @@ import FaqAccordion from "@/components/faq-accordion";
 import { EMAIL, faqGroups } from "./data";
 import Typewriter from "@/components/typewriter";
 import EnrollModal from "@/components/enroll-modal";
+import { WHATSAPP_URL } from "@/components/WhatsappButton";
 
 
 // Typed in the banner above the WhatsApp button, one after another. Kept to
@@ -433,6 +434,9 @@ const Page = () => {
                         />
                         {/* Same button style as Book a Free Trial, glowing gold on hover */}
                         <a
+                            href={WHATSAPP_URL}
+                            target="_blank"
+                            rel="noopener noreferrer"
                             className="btn btn-secondary btn-standard btn-lg mt-[18px] w-full hover:!shadow-[0_0_0_4px_rgba(238,204,101,0.22),0_0_32px_6px_rgba(238,204,101,0.5)] focus-visible:!shadow-[0_0_0_4px_rgba(238,204,101,0.22),0_0_32px_6px_rgba(238,204,101,0.5)] sm:w-auto"
                         >
                             Message us on WhatsApp
@@ -616,6 +620,9 @@ const Page = () => {
                             </button>
                             <p className="!mt-[20px] !mb-0 flex flex-wrap items-center justify-center gap-x-[12px] gap-y-[6px] !text-[15px] !text-white/60">
                                 <a
+                                    href={WHATSAPP_URL}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
                                     className="inline-flex items-center gap-[6px] font-semibold !text-[#EECC65] !no-underline hover:!text-white"
                                 >
                                     <FaWhatsapp aria-hidden="true" />

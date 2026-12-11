@@ -5,8 +5,15 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { BookOpen, Mail, MapPin, Phone } from "lucide-react";
-import { FaStar, FaStarHalfAlt, FaWhatsapp } from "react-icons/fa";
+import {
+  FaFacebookF,
+  FaInstagram,
+  FaStar,
+  FaStarHalfAlt,
+  FaWhatsapp,
+} from "react-icons/fa";
 import EnrollModal from "@/components/enroll-modal";
+import { WHATSAPP_URL } from "@/components/WhatsappButton";
 
 const fadeUp = (delay = 0) => ({
   initial: { opacity: 0, y: 30 },
@@ -72,6 +79,22 @@ function Badge({ icon, small, big, compact = false, ...props }) {
   );
 }
 
+const SOCIAL_LINKS = [
+  {
+    href: "https://www.facebook.com/quranwestofficial/",
+    label: "Quran West on Facebook",
+    Icon: FaFacebookF,
+    bg: "bg-[#1877F2]",
+  },
+  {
+    href: "https://www.instagram.com/quranwestofficial/",
+    label: "Quran West on Instagram",
+    Icon: FaInstagram,
+    // Instagram's official gradient: yellow and orange into red, pink and purple
+    bg: "bg-[radial-gradient(circle_at_30%_107%,#FDF497_0%,#FDF497_5%,#FD5949_45%,#D6249F_60%,#285AEB_90%)]",
+  },
+];
+
 const contactIcon = "mt-[0.2rem] h-[1.1rem] w-[1.1rem] shrink-0 text-[#E3C26B]";
 
 const Footer = () => {
@@ -81,7 +104,9 @@ const Footer = () => {
     <>
       <Badge
         compact={compact}
-        type="button"
+        href={WHATSAPP_URL}
+        target="_blank"
+        rel="noopener noreferrer"
         icon={
           <FaWhatsapp
             className={`${compact ? "h-[1.5rem] w-[1.5rem]" : "h-[1.9rem] w-[1.9rem]"} shrink-0 text-[#25D366]`}
@@ -157,7 +182,7 @@ const Footer = () => {
                 <MapPin className={contactIcon} aria-hidden="true" />
                 <div className="space-y-[0.5rem] text-[0.94rem] font-medium leading-[1.5] text-white/85">
                   <p className="!mb-0 !text-[0.94rem] !leading-[1.5] !text-white/85">
-                    372-B, Block B People&apos;s Colony No 1,
+                    371-B, Block B People&apos;s Colony No 1,
                     <br />
                     Faisalabad, 38000, Pakistan
                   </p>
@@ -238,6 +263,20 @@ const Footer = () => {
               <p className="!mb-0 mt-[0.5rem] max-w-[11.5rem] text-center [text-wrap:balance] !text-[0.98rem] font-medium !leading-[1.4] !text-white sm:text-left lg:text-center">
                 Trusted by thousands of students
               </p>
+              <div className="mt-[1rem] flex gap-[0.7rem]">
+                {SOCIAL_LINKS.map(({ href, label, Icon, bg }) => (
+                  <a
+                    key={label}
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={label}
+                    className={`flex h-[2.6rem] w-[2.6rem] items-center justify-center rounded-full ${bg} !text-white shadow-[0_8px_18px_-8px_rgba(0,0,0,0.6)] transition-[transform,filter] duration-300 hover:-translate-y-[2px] hover:brightness-110`}
+                  >
+                    <Icon className="h-[1.2rem] w-[1.2rem]" aria-hidden="true" />
+                  </a>
+                ))}
+              </div>
             </div>
           </motion.div>
         </div>

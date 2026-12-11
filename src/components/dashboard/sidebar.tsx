@@ -7,7 +7,7 @@ import Image from "next/image";
 import { PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { navConfig, roleMeta, type Role } from "@/lib/nav-config";
-import { WHATSAPP_GLYPH } from "@/components/WhatsappButton";
+import { WHATSAPP_GLYPH, WHATSAPP_URL } from "@/components/WhatsappButton";
 
 export function Sidebar({
   role,
@@ -201,9 +201,11 @@ export function Sidebar({
 
         {!isAdmin && (
           <div className={cn("border-t border-border p-3", collapsed && "p-[16px] lg:p-2")}>
-            {/* WhatsApp: here rather than floating over the page (it has no
-                number to open since the number came off the site) */}
+            {/* WhatsApp: here rather than floating over the page */}
             <a
+              href={WHATSAPP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
               aria-label="Chat with us on WhatsApp"
               title={collapsed ? "WhatsApp" : undefined}
               className={cn(

@@ -366,7 +366,7 @@ const contactDetails = [
     Icon: FaSchool,
     label: "Teaching centre",
     value:
-      "372-B, Block B, People's Colony No\u00A01, Faisalabad, 38000, Pakistan",
+      "371-B, Block B, People's Colony No\u00A01, Faisalabad, 38000, Pakistan",
   },
   {
     Icon: FaEnvelope,
