@@ -79,6 +79,11 @@ function Badge({ icon, small, big, compact = false, ...props }) {
   );
 }
 
+const PHONES = [
+  { display: "+44 7375 930616", tel: "+447375930616" },
+  { display: "+92 318 7728074", tel: "+923187728074" },
+];
+
 const SOCIAL_LINKS = [
   {
     href: "https://www.facebook.com/quranwestofficial/",
@@ -170,12 +175,15 @@ const Footer = () => {
                 <Phone className={contactIcon} aria-hidden="true" />
                 <div className="text-[0.94rem] font-medium leading-[1.5]">
                   <span className="block text-white">Call us directly:</span>
-                  <a
-                    href="tel:+923188068074"
-                    className="block !text-white/85 transition-colors hover:!text-[#E3C26B]"
-                  >
-                    +92 3188 068074
-                  </a>
+                  {PHONES.map(({ display, tel }) => (
+                    <a
+                      key={tel}
+                      href={`tel:${tel}`}
+                      className="block !text-white/85 transition-colors hover:!text-[#E3C26B]"
+                    >
+                      {display}
+                    </a>
+                  ))}
                 </div>
               </li>
               <li className="flex gap-[0.75rem]">

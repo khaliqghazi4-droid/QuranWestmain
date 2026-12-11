@@ -29,8 +29,8 @@ export const DEFAULT_CLOSING =
   "If you would like to talk about anything in this report, just reply to this email and our team will get back to you.";
 
 // The footer's contact line
-const PHONE = "+92 3188 068074";
-const PHONE_LINK = "+923188068074";
+const PHONE = "+92 318 7728074";
+const PHONE_LINK = "+923187728074";
 const CONTACT_EMAIL = "info@quranwest.com";
 
 const e = (s: string) => escapeHtml(s);

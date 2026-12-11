@@ -34,7 +34,7 @@ import { WHATSAPP_URL } from "@/components/WhatsappButton";
 import { siteConfig } from "@/lib/siteConfig";
 
 const EMAIL = "info@quranwest.com";
-const PK_PHONE = { display: "+92 3188 068074", tel: "+923188068074" };
+const PK_PHONE = { display: "+92 318 7728074", tel: "+923187728074" };
 const UK_ADDRESS =
   "Watford Education Centre, Leavesden Road, Watford, WD24 5ER, United Kingdom";
 const PK_ADDRESS =
