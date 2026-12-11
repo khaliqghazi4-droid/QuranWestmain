@@ -3,7 +3,7 @@
 A public website and learning management system for an online Quran academy. Families find courses and enroll on the website. The academy runs its classes from three dashboards: **admin**, **teacher** and **student**.
 ..
 Built with **Next.js 14**, **TypeScript**, **Prisma + PostgreSQL**, **NextAuth** and **Vercel Blob**.
-
+.
 Ready to deploy.
 .
 ## Contents..
