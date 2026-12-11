@@ -7,7 +7,7 @@ Built with **Next.js 14**, **TypeScript**, **Prisma + PostgreSQL**, **NextAuth**
 Ready to deploy.
 .
 ## Contents..
-
+.
 - [Features](#features)
 - [Tech stack](#tech-stack)
 - [Getting started](#getting-started)
